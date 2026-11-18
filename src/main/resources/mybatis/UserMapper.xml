@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.mapper.UserMapper">
+	<select id="findByEmail" resultType="com.example.app.model.User">
+		SELECT
+		id,
+		employee_code AS employeeCode,
+		username,
+		email,
+		password,
+		role_id AS roleId,
+		team_id AS teamId,
+		is_active AS isActive,
+		created_at AS createdAt,
+		updated_at AS updatedAt
+		FROM users
+		WHERE email = #{email} AND is_active = TRUE
+	</select>
+
+</mapper>
