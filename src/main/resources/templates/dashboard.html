@@ -4,8 +4,8 @@
 <head>
 	<meta charset="UTF-8">
 	<title>ダッシュボード - フレックス勤怠管理</title>
-	<!-- 外部CSSの読み込み -->
 	<link rel="stylesheet" th:href="@{/css/style.css}">
+	<script th:src="@{/js/dashboard.js}" defer></script>
 </head>
 
 <body>
@@ -13,7 +13,9 @@
 	<header>
 		<h2>ダッシュボード</h2>
 		<div>
-			<a th:if="${canManageUsers}" th:href="@{/users}">ユーザー管理</a> |
+			<a th:if="${canManageAttendance}" th:href="@{/attendance/manage}">勤怠管理</a>
+			<span th:if="${canManageAttendance}"> | </span>
+			<a href="/users">ユーザー管理</a> |
 			<a href="/history">勤怠履歴・月次集計</a> |
 			<a href="/logout">ログアウト</a>
 		</div>
@@ -22,21 +24,16 @@
 	<div class="container">
 		<div class="card">
 			<h3>打刻パネル</h3>
-			<p>本日の勤務ステータス: <span id="statusText" style="color: #007bff; font-weight: bold;">未出勤</span></p>
-
-			<div class="btn-group">
-				<button id="btnClockIn" class="btn btn-in" onclick="clockIn()">出勤</button>
-				<button id="btnBreakIn" class="btn btn-warning" onclick="breakIn()">休憩開始</button>
-				<button id="btnBreakOut" class="btn btn-info" onclick="breakOut()">休憩終了</button>
-				<button id="btnClockOut" class="btn btn-out" onclick="clockOut()">退勤</button>
+			<p>本日の勤務ステータス：<strong id="currentStatus">出勤中 (WORKING)</strong></p>
+			<div class="punch-actions">
+				<button type="button" id="clockInBtn" class="btn btn-success" disabled>出勤</button>
+				<button type="button" id="breakStartBtn" class="btn btn-warning">休憩開始</button>
+				<button type="button" id="breakEndBtn" class="btn btn-info" disabled>休憩終了</button>
+				<button type="button" id="clockOutBtn" class="btn btn-danger">退勤</button>
 			</div>
-
-			<p id="message"></p>
 		</div>
 	</div>
 
-	<!-- 外部JavaScriptの読み込み -->
-	<script th:src="@{/js/dashboard.js}"></script>
 </body>
 
 </html>

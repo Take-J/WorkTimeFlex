@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>勤怠管理・閲覧・出力 - フレックス勤怠管理</title>
+	<link rel="stylesheet" th:href="@{/css/attendance-manage.css}">
+</head>
+
+<body>
+
+	<header>
+		<h2>勤怠管理（閲覧・出力・修正）</h2>
+		<div>
+			<a href="/history">自分の勤怠履歴へ</a> |
+			<a href="/dashboard">ダッシュボードへ戻る</a> |
+			<a href="/logout">ログアウト</a>
+		</div>
+	</header>
+
+	<div class="container">
+		<div class="card">
+			<p>
+				権限レベル：<strong th:text="${roleLevel}">5</strong>
+				<span th:if="${!canEdit}">（閲覧専用／CSV出力・修正権限なし）</span>
+				<span th:if="${canEdit}">（CSV出力・修正権限あり）</span>
+			</p>
+
+			<form method="get" action="/attendance-manage">
+				<div>
+					<label for="yearMonth">対象月選択：</label>
+					<input type="month" id="yearMonth" name="yearMonth" th:value="${targetYM}">
+				</div>
+
+				<div>
+					<label for="userId">対象ユーザー：</label>
+					<select id="userId" name="userId">
+						<option th:if="${canViewAll}" value="" th:selected="${selectedUserId == null}">全社員</option>
+						<option th:each="u : ${users}" th:value="${u.id}"
+							th:selected="${selectedUserId != null && selectedUserId == u.id}"
+							th:text="${u.employeeCode + ' : ' + u.username}">
+							EMP001 : 佐藤 経理
+						</option>
+					</select>
+				</div>
+
+				<button type="submit" class="btn btn-info">表示切替</button>
+			</form>
+
+			<div class="manage-toolbar">
+				<div>合計実労働時間：<strong th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</strong> 時間</div>
+				<form method="get" action="/attendance-manage/export">
+					<input type="hidden" name="yearMonth" th:value="${targetYM}">
+					<input type="hidden" name="userId" th:value="${selectedUserId}">
+					<button type="submit" class="btn" th:disabled="${!canExport}">📥 CSVエクスポート</button>
+				</form>
+			</div>
+
+			<table class="history-table">
+				<thead>
+					<tr>
+						<th th:if="${isAllUsersView}">社員番号</th>
+						<th th:if="${isAllUsersView}">氏名</th>
+						<th>日付</th>
+						<th>ステータス</th>
+						<th>出勤時間</th>
+						<th>退勤時間</th>
+						<th>休憩合計</th>
+						<th>実労働時間</th>
+						<th th:if="${canEdit}">操作</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:if="${#lists.isEmpty(dailySummaries)}">
+						<td th:attr="colspan=${(isAllUsersView ? 8 : 6) + (canEdit ? 1 : 0)}">
+							該当する勤怠データがありません。
+						</td>
+					</tr>
+					<tr th:each="row : ${dailySummaries}">
+						<td th:if="${isAllUsersView}" th:text="${row.employeeCode}">EMP001</td>
+						<td th:if="${isAllUsersView}" th:text="${row.username}">佐藤 経理</td>
+						<td th:text="${row.workDate}">2026-11-16</td>
+						<td th:text="${row.status}">LEFT</td>
+						<td th:text="${row.clockInTime != null ? #temporals.format(row.clockInTime, 'HH:mm') : '-'}">
+							09:00</td>
+						<td th:text="${row.clockOutTime != null ? #temporals.format(row.clockOutTime, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${row.totalBreakMinutes + '分'}">60分</td>
+						<td th:text="${(row.workMinutes / 60) + '時間 ' + (row.workMinutes % 60) + '分'}">8時間 0分</td>
+						<td th:if="${canEdit}">
+							<span>編集予定</span>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</body>
+
+</html>

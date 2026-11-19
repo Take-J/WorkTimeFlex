@@ -4,22 +4,37 @@ import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.YearMonth;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.example.app.mapper.AttendanceMapper;
+import com.example.app.mapper.RoleMapper;
+import com.example.app.mapper.UserMapper;
 import com.example.app.model.Attendance;
+import com.example.app.model.DailyAttendanceSummary;
+import com.example.app.model.User;
 
 @Service
 public class AttendanceService {
-
 	private final AttendanceMapper attendanceMapper;
+	private final RoleMapper roleMapper;
+	private final UserMapper userMapper;
 
-	public AttendanceService(AttendanceMapper attendanceMapper) {
+	public AttendanceService(
+			AttendanceMapper attendanceMapper,
+			RoleMapper roleMapper,
+			UserMapper userMapper) {
 		this.attendanceMapper = attendanceMapper;
+		this.roleMapper = roleMapper;
+		this.userMapper = userMapper;
 	}
 
 	/**
@@ -126,5 +141,152 @@ public class AttendanceService {
 		LocalDate startDate = yearMonth.atDay(1);
 		LocalDate endDate = yearMonth.atEndOfMonth();
 		return attendanceMapper.findByUserIdAndWorkDateBetween(userId, startDate, endDate);
+	}
+
+	public List<DailyAttendanceSummary> getDailySummaries(Long userId, YearMonth targetYM) {
+		List<Attendance> rawList = getMonthlyAttendances(userId, targetYM);
+
+		// workDate 昇順で保持するために TreeMap を使う
+		Map<LocalDate, List<Attendance>> groupedByDate = rawList.stream()
+				.collect(Collectors.groupingBy(
+						Attendance::getWorkDate,
+						TreeMap::new,
+						Collectors.toList()));
+
+		List<DailyAttendanceSummary> summaries = new ArrayList<>();
+
+		for (Map.Entry<LocalDate, List<Attendance>> entry : groupedByDate.entrySet()) {
+			List<Attendance> dayRecords = entry.getValue();
+			DailyAttendanceSummary summary = new DailyAttendanceSummary();
+			summary.setWorkDate(entry.getKey());
+
+			// 一番早い出勤時刻
+			LocalDateTime earliestIn = dayRecords.stream()
+					.map(Attendance::getClockInTime)
+					.filter(Objects::nonNull)
+					.min(LocalDateTime::compareTo)
+					.orElse(null);
+
+			// 一番遅い退勤時刻
+			LocalDateTime latestOut = dayRecords.stream()
+					.map(Attendance::getClockOutTime)
+					.filter(Objects::nonNull)
+					.max(LocalDateTime::compareTo)
+					.orElse(null);
+
+			// 休憩合計・実労働合計（分）
+			int breakSum = dayRecords.stream()
+					.mapToInt(Attendance::getTotalBreakMinutes)
+					.sum();
+			int workSum = dayRecords.stream()
+					.mapToInt(Attendance::getWorkMinutes)
+					.sum();
+
+			// その日の最終レコードのステータスを採用
+			Attendance lastRecord = dayRecords.get(dayRecords.size() - 1);
+
+			summary.setClockInTime(earliestIn);
+			summary.setClockOutTime(latestOut);
+			summary.setTotalBreakMinutes(breakSum);
+			summary.setWorkMinutes(workSum);
+			summary.setStatus(lastRecord.getStatus());
+
+			summaries.add(summary);
+		}
+
+		return summaries;
+	}
+
+	public int getRoleLevel(User user) {
+		if (user == null || user.getRoleId() == null) {
+			return 0;
+		}
+		return roleMapper.findRoleLevelById(user.getRoleId()).orElse(0);
+	}
+
+	// 全社勤怠の閲覧・CSV出力が可能か（経理=5, 8以上）
+	public boolean canViewAllAttendances(int roleLevel) {
+		return roleLevel == 5 || roleLevel >= 8;
+	}
+
+	// 勤怠の編集・修正が可能か（6以上。経理=5は不可）
+	public boolean canEditAttendance(int roleLevel) {
+		return roleLevel >= 6;
+	}
+
+	public List<Attendance> getAllMonthlyAttendances(YearMonth yearMonth) {
+		LocalDate startDate = yearMonth.atDay(1);
+		LocalDate endDate = yearMonth.atEndOfMonth();
+		return attendanceMapper.findAllByWorkDateBetween(startDate, endDate);
+	}
+
+	public List<DailyAttendanceSummary> getAllDailySummaries(YearMonth targetYM) {
+		List<Attendance> rawList = getAllMonthlyAttendances(targetYM);
+
+		Map<Long, User> userMap = userMapper.findAll().stream()
+				.collect(Collectors.toMap(User::getId, u -> u));
+
+		// 日付昇順 → ユーザーID昇順でまとめるためのキー
+		record UserDateKey(LocalDate workDate, Long userId) implements Comparable<UserDateKey> {
+			@Override
+			public int compareTo(UserDateKey other) {
+				int dateCmp = this.workDate.compareTo(other.workDate);
+				if (dateCmp != 0) {
+					return dateCmp;
+				}
+				return Long.compare(this.userId, other.userId);
+			}
+		}
+
+		Map<UserDateKey, List<Attendance>> grouped = rawList.stream()
+				.collect(Collectors.groupingBy(
+						a -> new UserDateKey(a.getWorkDate(), a.getUserId()),
+						TreeMap::new,
+						Collectors.toList()));
+
+		List<DailyAttendanceSummary> summaries = new ArrayList<>();
+
+		for (Map.Entry<UserDateKey, List<Attendance>> entry : grouped.entrySet()) {
+			UserDateKey key = entry.getKey();
+			List<Attendance> dayRecords = entry.getValue();
+			User user = userMap.get(key.userId());
+
+			DailyAttendanceSummary summary = new DailyAttendanceSummary();
+			summary.setUserId(key.userId());
+			summary.setEmployeeCode(user != null ? user.getEmployeeCode() : "");
+			summary.setUsername(user != null ? user.getUsername() : "不明");
+			summary.setWorkDate(key.workDate());
+
+			LocalDateTime earliestIn = dayRecords.stream()
+					.map(Attendance::getClockInTime)
+					.filter(Objects::nonNull)
+					.min(LocalDateTime::compareTo)
+					.orElse(null);
+
+			LocalDateTime latestOut = dayRecords.stream()
+					.map(Attendance::getClockOutTime)
+					.filter(Objects::nonNull)
+					.max(LocalDateTime::compareTo)
+					.orElse(null);
+
+			int breakSum = dayRecords.stream()
+					.mapToInt(Attendance::getTotalBreakMinutes)
+					.sum();
+			int workSum = dayRecords.stream()
+					.mapToInt(Attendance::getWorkMinutes)
+					.sum();
+
+			Attendance lastRecord = dayRecords.get(dayRecords.size() - 1);
+
+			summary.setClockInTime(earliestIn);
+			summary.setClockOutTime(latestOut);
+			summary.setTotalBreakMinutes(breakSum);
+			summary.setWorkMinutes(workSum);
+			summary.setStatus(lastRecord.getStatus());
+
+			summaries.add(summary);
+		}
+
+		return summaries;
 	}
 }

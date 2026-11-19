@@ -7,15 +7,18 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 import com.example.app.model.User;
+import com.example.app.service.AttendanceService;
 import com.example.app.service.UserService;
 
 @Controller
 public class ViewController {
 
 	private final UserService userService;
+	private final AttendanceService attendanceService;
 
-	public ViewController(UserService userService) {
+	public ViewController(UserService userService, AttendanceService attendanceService) {
 		this.userService = userService;
+		this.attendanceService = attendanceService;
 	}
 
 	// SC-02: ダッシュボード（メイン）
@@ -29,8 +32,15 @@ public class ViewController {
 		}
 
 		boolean canManageUsers = loginUser != null && userService.canManageUsers(loginUser);
+		int roleLevel = attendanceService.getRoleLevel(loginUser);
+		boolean canManageAttendance = roleLevel >= 5
+				|| attendanceService.canViewAllAttendances(roleLevel)
+				|| attendanceService.canEditAttendance(roleLevel);
+
 		model.addAttribute("loginUser", loginUser);
 		model.addAttribute("canManageUsers", canManageUsers);
+		model.addAttribute("roleLevel", roleLevel);
+		model.addAttribute("canManageAttendance", canManageAttendance);
 
 		return "dashboard"; // dashboard.html を返す
 	}

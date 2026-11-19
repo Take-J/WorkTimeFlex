@@ -37,4 +37,9 @@ public interface AttendanceMapper {
 			@Param("userId") Long userId,
 			@Param("startDate") LocalDate startDate,
 			@Param("endDate") LocalDate endDate);
+
+	// 全ユーザーの指定期間勤怠を取得
+	List<Attendance> findAllByWorkDateBetween(
+			@Param("startDate") LocalDate startDate,
+			@Param("endDate") LocalDate endDate);
 }

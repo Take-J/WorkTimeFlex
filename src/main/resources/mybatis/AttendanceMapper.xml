@@ -131,7 +131,29 @@
 		WHERE user_id =
 		#{userId}
 		AND work_date BETWEEN #{startDate} AND #{endDate}
-		ORDER BY work_date ASC,
+		ORDER BY
+		work_date ASC,
 		id ASC
+	</select>
+
+	<!-- 全ユーザーの指定期間勤怠一覧を取得 -->
+	<select id="findAllByWorkDateBetween"
+		resultType="com.example.app.model.Attendance">
+		SELECT
+		id,
+		user_id AS userId,
+		work_date AS workDate,
+		clock_in_time AS clockInTime,
+		clock_out_time AS clockOutTime,
+		break_start_time AS breakStartTime,
+		total_break_minutes AS totalBreakMinutes,
+		work_minutes AS workMinutes,
+		status,
+		note,
+		created_at AS createdAt,
+		updated_at AS updatedAt
+		FROM attendances
+		WHERE work_date BETWEEN #{startDate} AND #{endDate}
+		ORDER BY work_date ASC, user_id ASC, id ASC
 	</select>
 </mapper>
