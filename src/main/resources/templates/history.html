@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>勤怠履歴・月次集計 - フレックス勤怠管理</title>
+	<link rel="stylesheet" th:href="@{/css/style.css}">
+	<style>
+		.summary-box {
+			display: flex;
+			justify-content: space-around;
+			background: #f8f9fa;
+			padding: 15px;
+			border-radius: 6px;
+			margin-bottom: 20px;
+			text-align: center;
+		}
+
+		.summary-item h4 {
+			margin: 0 0 5px 0;
+			color: #666;
+			font-size: 14px;
+		}
+
+		.summary-item p {
+			margin: 0;
+			font-size: 20px;
+			font-weight: bold;
+			color: #333;
+		}
+
+		table.history-table {
+			width: 100%;
+			border-collapse: collapse;
+			margin-top: 15px;
+		}
+
+		table.history-table th,
+		table.history-table td {
+			border: 1px solid #ddd;
+			padding: 10px;
+			text-align: center;
+		}
+
+		table.history-table th {
+			background-color: #007bff;
+			color: white;
+		}
+	</style>
+</head>
+
+<body>
+
+	<header>
+		<h2>勤怠履歴・月次集計</h2>
+		<div>
+			<a href="/dashboard">ダッシュボードへ戻る</a> |
+			<a href="/logout">ログアウト</a>
+		</div>
+	</header>
+
+	<div class="container">
+		<div class="card">
+			<!-- 月選択フォーム -->
+			<form method="get" action="/history" style="margin-bottom: 20px;">
+				<label for="yearMonth">対象月選択：</label>
+				<input type="month" id="yearMonth" name="yearMonth" th:value="${targetYM}">
+				<button type="submit" class="btn btn-info" style="padding: 6px 12px; font-size: 14px;">表示切替</button>
+			</form>
+
+			<!-- 月次集計サマリー -->
+			<div class="summary-box">
+				<div class="summary-item">
+					<h4>総労働時間</h4>
+					<p><span th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</span> 時間</p>
+				</div>
+				<div class="summary-item">
+					<h4>月間残業時間</h4>
+					<p style="color: #28a745;"><span th:text="${#numbers.formatDecimal(overtimeHours, 1, 1)}">0.0</span>
+						時間</p>
+				</div>
+				<div class="summary-item">
+					<h4>不足時間</h4>
+					<p style="color: #dc3545;"><span th:text="${#numbers.formatDecimal(deficitHours, 1, 1)}">0.0</span>
+						時間</p>
+				</div>
+			</div>
+
+			<!-- CSVエクスポートボタン -->
+			<div style="text-align: right; margin-bottom: 15px;">
+				<a th:href="@{/history/export(yearMonth=${targetYM})}" class="btn"
+					style="background-color: #28a745; text-decoration: none; font-size: 14px; padding: 8px 16px;">
+					📥 CSVエクスポート
+				</a>
+			</div>
+
+			<!-- 日別打刻ログ一覧テーブル -->
+			<table class="history-table">
+				<thead>
+					<tr>
+						<th>日付</th>
+						<th>ステータス</th>
+						<th>出勤時間</th>
+						<th>退勤時間</th>
+						<th>休憩合計</th>
+						<th>実労働時間</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:if="${#lists.isEmpty(attendances)}">
+						<td colspan="6">該当する勤怠データがありません。</td>
+					</tr>
+					<tr th:each="row : ${attendances}">
+						<td th:text="${row.workDate}">2026-11-01</td>
+						<td th:text="${row.status}">WORKING</td>
+						<td th:text="${row.clockInTime != null ? #temporals.format(row.clockInTime, 'HH:mm') : '-'}">
+							09:00</td>
+						<td th:text="${row.clockOutTime != null ? #temporals.format(row.clockOutTime, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${row.totalBreakMinutes + '分'}">60分</td>
+						<td th:text="${(row.workMinutes / 60) + '時間 ' + (row.workMinutes % 60) + '分'}">8時間 0分</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+	</div>
+
+</body>
+
+</html>

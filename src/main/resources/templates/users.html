@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+
+<head>
+	<meta charset="UTF-8">
+	<title>ユーザー管理</title>
+	<link rel="stylesheet" th:href="@{/css/users.css}">
+</head>
+
+<body>
+
+	<div class="header">
+		<h1>ユーザー管理</h1>
+		<div>
+			<span th:text="'ログイン中: ' + ${loginUser.username}">ログイン中</span>
+			|
+			<a th:href="@{/dashboard}">ダッシュボードへ戻る</a>
+			|
+			<a th:href="@{/logout}">ログアウト</a>
+		</div>
+	</div>
+
+	<div th:if="${successMessage}" class="msg-ok" th:text="${successMessage}"></div>
+	<div th:if="${errorMessage}" class="msg-err" th:text="${errorMessage}"></div>
+
+	<!-- 新規ユーザー追加フォーム -->
+	<div class="card">
+		<h2>新規ユーザー追加</h2>
+		<form th:action="@{/users/register}" th:object="${newUser}" method="post">
+			<div class="form-grid">
+				<div>
+					<label for="employeeCode">社員コード *</label>
+					<input id="employeeCode" type="text" th:field="*{employeeCode}" maxlength="20" required>
+				</div>
+				<div>
+					<label for="username">氏名 *</label>
+					<input id="username" type="text" th:field="*{username}" maxlength="50" required>
+				</div>
+				<div>
+					<label for="email">メールアドレス *</label>
+					<input id="email" type="email" th:field="*{email}" maxlength="100" required>
+				</div>
+				<div>
+					<label for="rawPassword">パスワード *</label>
+					<input id="rawPassword" type="password" name="rawPassword" required>
+				</div>
+				<div>
+					<label for="roleId">権限ロール *</label>
+					<select id="roleId" th:field="*{roleId}" required>
+						<option value="">選択してください</option>
+						<option th:each="r : ${roles}" th:value="${r.id}"
+							th:text="${r.roleName} + ' (Lv.' + ${r.roleLevel} + ')'"></option>
+					</select>
+				</div>
+				<div>
+					<label for="teamId">チームID（任意）</label>
+					<input id="teamId" type="number" th:field="*{teamId}">
+				</div>
+			</div>
+			<button type="submit" class="btn-primary">ユーザーを追加登録</button>
+		</form>
+	</div>
+
+	<!-- ユーザー一覧 -->
+	<div class="card">
+		<h2>ユーザー一覧</h2>
+		<table>
+			<thead>
+				<tr>
+					<th>ID</th>
+					<th>社員コード</th>
+					<th>氏名</th>
+					<th>メールアドレス</th>
+					<th>ロールID</th>
+					<th>チームID</th>
+					<th>状態</th>
+					<th>操作</th>
+				</tr>
+			</thead>
+			<tbody>
+				<tr th:each="u : ${users}">
+					<td th:text="${u.id}">1</td>
+					<td th:text="${u.employeeCode}">EMP001</td>
+					<td th:text="${u.username}">山田太郎</td>
+					<td th:text="${u.email}">yamada@example.com</td>
+					<td th:text="${u.roleId}">1</td>
+					<td th:text="${u.teamId != null ? u.teamId : '-'}">-</td>
+					<td>
+						<span th:if="${u.isActive}" class="badge-active">有効</span>
+						<span th:unless="${u.isActive}" class="badge-inactive">無効</span>
+					</td>
+					<td>
+						<form th:action="@{/users/{id}/deactivate(id=${u.id})}" method="post" class="inline-form"
+							onsubmit="return confirm('このユーザーを無効化しますか？');">
+							<button type="submit" class="btn-danger"
+								th:disabled="${!u.isActive or u.id == loginUser.id}">
+								無効化
+							</button>
+						</form>
+					</td>
+				</tr>
+			</tbody>
+		</table>
+	</div>
+
+</body>
+
+</html>
