@@ -26,7 +26,7 @@
 				<span th:if="${canEdit}">（CSV出力・修正権限あり）</span>
 			</p>
 
-			<form method="get" action="/attendance-manage">
+			<form method="get" action="/attendance/manage" class="filter-form">
 				<div>
 					<label for="yearMonth">対象月選択：</label>
 					<input type="month" id="yearMonth" name="yearMonth" th:value="${targetYM}">
@@ -49,10 +49,10 @@
 
 			<div class="manage-toolbar">
 				<div>合計実労働時間：<strong th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</strong> 時間</div>
-				<form method="get" action="/attendance-manage/export">
+				<form method="get" action="/attendance/manage/export">
 					<input type="hidden" name="yearMonth" th:value="${targetYM}">
 					<input type="hidden" name="userId" th:value="${selectedUserId}">
-					<button type="submit" class="btn" th:disabled="${!canExport}">📥 CSVエクスポート</button>
+					<button type="submit" class="btn btn-in" th:disabled="${!canExport}">📥 CSVエクスポート</button>
 				</form>
 			</div>
 

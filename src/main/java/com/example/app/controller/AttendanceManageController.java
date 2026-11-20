@@ -42,7 +42,7 @@ public class AttendanceManageController {
 		}
 
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
-		boolean canViewAll = attendanceService.canViewAllAttendances(roleLevel);
+		boolean canViewAll = roleLevel >= 5 || attendanceService.canViewAllAttendances(roleLevel);
 		boolean canExport = roleLevel >= 6;
 		boolean canEdit = attendanceService.canEditAttendance(roleLevel);
 
@@ -99,7 +99,7 @@ public class AttendanceManageController {
 		}
 
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
-		boolean canViewAll = attendanceService.canViewAllAttendances(roleLevel);
+		boolean canViewAll = roleLevel >= 5 || attendanceService.canViewAllAttendances(roleLevel);
 		boolean canExport = roleLevel >= 6;
 
 		if (!canExport) {
