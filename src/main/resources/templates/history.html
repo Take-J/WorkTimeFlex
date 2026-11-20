@@ -5,64 +5,6 @@
 	<meta charset="UTF-8">
 	<title>勤怠履歴・月次集計 - フレックス勤怠管理</title>
 	<link rel="stylesheet" th:href="@{/css/style.css}">
-	<style>
-		body {
-			font-family: sans-serif;
-			background-color: #f8f9fa;
-			margin: 0;
-			padding: 20px;
-		}
-
-		header {
-			display: flex;
-			justify-content: space-between;
-			align-items: center;
-			background: white;
-			padding: 15px 20px;
-			border-radius: 8px;
-			box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-		}
-
-		.container {
-			max-width: 900px;
-			margin: 30px auto;
-		}
-
-		.card {
-			background: white;
-			padding: 25px;
-			border-radius: 8px;
-			box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
-			margin-bottom: 20px;
-		}
-
-		table {
-			width: 100%;
-			border-collapse: collapse;
-			margin-top: 15px;
-		}
-
-		th,
-		td {
-			border: 1px solid #dee2e6;
-			padding: 10px;
-			text-align: center;
-			font-size: 14px;
-		}
-
-		th {
-			background-color: #f1f3f5;
-		}
-
-		.summary-box {
-			display: flex;
-			justify-content: space-around;
-			background: #e9ecef;
-			padding: 15px;
-			border-radius: 6px;
-			margin-bottom: 20px;
-		}
-	</style>
 </head>
 
 <body>
@@ -70,47 +12,67 @@
 	<header>
 		<h2>勤怠履歴・月次集計</h2>
 		<div>
-			<a href="/dashboard">ダッシュボードへ戻る</a>
+			<a th:if="${canManageAttendance}" th:href="@{/attendance/manage}">勤怠管理</a>
+			<span th:if="${canManageAttendance}"> | </span>
+			<a href="/dashboard">ダッシュボードへ戻る</a> |
+			<a href="/logout">ログアウト</a>
 		</div>
 	</header>
 
 	<div class="container">
-		<!-- 月次サマリー表示エリア -->
 		<div class="card">
-			<h3>2026年11月度の集計サマリー</h3>
-			<div class="summary-box">
-				<div>所定労働: <strong>160時間</strong></div>
-				<div>実労働合計: <strong>158時間30分</strong></div>
-				<div style="color: #dc3545;">不足時間: <<strong>1時間30分</strong></div>
-			</div>
-			<button
-				style="padding: 10px 15px; background-color: #17a2b8; color: white; border: none; border-radius: 4px; cursor: pointer;">CSVエクスポート</button>
-		</div>
+			<form method="get" action="/history">
+				<label for="yearMonth">対象月選択：</label>
+				<input type="month" id="yearMonth" name="yearMonth" th:value="${targetYM}">
+				<button type="submit" class="btn btn-info">表示切替</button>
+			</form>
 
-		<!-- 日別勤怠履歴テーブル -->
-		<div class="card">
-			<h3>日別勤務実績</h3>
-			<table>
+			<div class="summary-box">
+				<div class="summary-item">
+					<h4>総労働時間</h4>
+					<p><span th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</span> 時間</p>
+				</div>
+				<div class="summary-item">
+					<h4>月間残業時間</h4>
+					<p><span th:text="${#numbers.formatDecimal(overtimeHours, 1, 1)}">0.0</span> 時間</p>
+				</div>
+				<div class="summary-item">
+					<h4>不足時間</h4>
+					<p><span th:text="${#numbers.formatDecimal(deficitHours, 1, 1)}">0.0</span> 時間</p>
+				</div>
+			</div>
+
+			<div class="toolbar">
+				<a th:href="@{/history/export(yearMonth=${targetYM})}" class="btn">
+					📥 CSVエクスポート
+				</a>
+			</div>
+
+			<table class="history-table">
 				<thead>
 					<tr>
 						<th>日付</th>
-						<th>出勤時刻</th>
-						<th>退勤時刻</th>
-						<th>休憩時間</th>
-						<th>実労働時間</th>
 						<th>ステータス</th>
+						<th>出勤時間</th>
+						<th>退勤時間</th>
+						<th>休憩合計</th>
+						<th>実労働時間</th>
 					</tr>
 				</thead>
 				<tbody>
-					<tr>
-						<td>2026-11-01</td>
-						<td>09:00</td>
-						<td>18:00</td>
-						<td>60分</td>
-						<td>8時間00分</td>
-						<td>退勤済み</td>
+					<tr th:if="${#lists.isEmpty(dailySummaries)}">
+						<td colspan="6">該当する勤怠データがありません。</td>
 					</tr>
-					<!-- Thymeleafの th:each で動的にリストを展開予定 -->
+					<tr th:each="row : ${dailySummaries}">
+						<td th:text="${row.workDate}">2026-11-16</td>
+						<td th:text="${row.status}">LEFT</td>
+						<td th:text="${row.clockInTime != null ? #temporals.format(row.clockInTime, 'HH:mm') : '-'}">
+							09:00</td>
+						<td th:text="${row.clockOutTime != null ? #temporals.format(row.clockOutTime, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${row.totalBreakMinutes + '分'}">60分</td>
+						<td th:text="${(row.workMinutes / 60) + '時間 ' + (row.workMinutes % 60) + '分'}">8時間 0分</td>
+					</tr>
 				</tbody>
 			</table>
 		</div>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.example.app.mapper.RoleMapper">
+	<select id="findRoleLevelById" resultType="java.lang.Integer">
+		SELECT role_level
+		FROM
+		roles
+		WHERE id = #{roleId}
+	</select>
+
+	<select id="findAllOrderByLevelDesc"
+		resultType="com.example.app.model.Role">
+		SELECT
+		id,
+		role_name AS roleName,
+		role_level AS roleLevel,
+		description
+		FROM roles
+		ORDER BY role_level DESC, id ASC
+	</select>
+</mapper>

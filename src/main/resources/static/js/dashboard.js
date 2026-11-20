@@ -13,17 +13,17 @@ function updateButtonStates(status) {
         btn.style.cursor = "not-allowed";
     });
 
-    // ステータスに応じて「押せるボタン」だけ有効化＆色を戻す
-    let activeButtons = [];
-    if (status === 'BEFORE_WORK' || !status) {
-        activeButtons = [btnIn];
-    } else if (status === 'WORKING') {
-        activeButtons = [btnBreakIn, btnOut];
-    } else if (status === 'BREAKING') {
-        activeButtons = [btnBreakOut];
-    } else if (status === 'LEFT') {
-        activeButtons = [];
-    }
+	// ステータスに応じて「押せるボタン」だけ有効化＆色を戻す
+	    let activeButtons = [];
+	    if (status === 'BEFORE_WORK' || !status) {
+	        activeButtons = [btnIn];
+	    } else if (status === 'WORKING') {
+	        activeButtons = [btnBreakIn, btnOut];
+	    } else if (status === 'BREAKING') {
+	        activeButtons = [btnBreakOut];
+	    } else if (status === 'LEFT') {
+	        activeButtons = [btnIn]; // 退勤済みでも「出勤」を活性化（再出勤・フレックス対応）
+	    }
 
     activeButtons.forEach(btn => {
         btn.disabled = false;

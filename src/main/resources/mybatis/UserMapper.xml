@@ -5,6 +5,26 @@
 	<select id="findByEmail" resultType="com.example.app.model.User">
 		SELECT
 		id,
+		employee_code AS
+		employeeCode,
+		username,
+		email,
+		password,
+		role_id AS roleId,
+		team_id AS
+		teamId,
+		is_active AS isActive,
+		created_at AS createdAt,
+		updated_at AS
+		updatedAt
+		FROM users
+		WHERE email = #{email} AND is_active = TRUE
+	</select>
+
+	<select id="findAnyByEmail"
+		resultType="com.example.app.model.User">
+		SELECT
+		id,
 		employee_code AS employeeCode,
 		username,
 		email,
@@ -15,7 +35,72 @@
 		created_at AS createdAt,
 		updated_at AS updatedAt
 		FROM users
-		WHERE email = #{email} AND is_active = TRUE
+		WHERE email =
+		#{email}
 	</select>
 
+	<select id="findByEmployeeCode"
+		resultType="com.example.app.model.User">
+		SELECT
+		id,
+		employee_code AS employeeCode,
+		username,
+		email,
+		password,
+		role_id AS roleId,
+		team_id AS teamId,
+		is_active AS isActive,
+		created_at AS createdAt,
+		updated_at AS updatedAt
+		FROM users
+		WHERE
+		employee_code = #{employeeCode}
+	</select>
+
+	<select id="findAll" resultType="com.example.app.model.User">
+		SELECT
+		id,
+		employee_code AS
+		employeeCode,
+		username,
+		email,
+		password,
+		role_id AS roleId,
+		team_id AS
+		teamId,
+		is_active AS isActive,
+		created_at AS createdAt,
+		updated_at AS
+		updatedAt
+		FROM users
+		ORDER BY id ASC
+	</select>
+
+	<insert id="insert" parameterType="com.example.app.model.User"
+		useGeneratedKeys="true" keyProperty="id">
+		INSERT INTO users (
+		employee_code,
+		username,
+		email,
+		password,
+		role_id,
+		team_id,
+		is_active
+		) VALUES (
+		#{employeeCode},
+		#{username},
+		#{email},
+		#{password},
+		#{roleId},
+		#{teamId},
+		#{isActive}
+		)
+	</insert>
+
+	<update id="updateActive">
+		UPDATE users
+		SET is_active = #{isActive}
+		WHERE id =
+		#{id}
+	</update>
 </mapper>

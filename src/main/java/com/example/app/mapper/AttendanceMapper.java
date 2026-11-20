@@ -1,6 +1,7 @@
 package com.example.app.mapper;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -30,4 +31,15 @@ public interface AttendanceMapper {
 
 	// 本日の勤怠データを取得するメソッド
 	Optional<Attendance> findTodayByUserId(@Param("userId") Long userId, @Param("today") LocalDate today);
+
+	// 特定のユーザーの月間勤怠リストを取得
+	List<Attendance> findByUserIdAndWorkDateBetween(
+			@Param("userId") Long userId,
+			@Param("startDate") LocalDate startDate,
+			@Param("endDate") LocalDate endDate);
+
+	// 全ユーザーの指定期間勤怠を取得
+	List<Attendance> findAllByWorkDateBetween(
+			@Param("startDate") LocalDate startDate,
+			@Param("endDate") LocalDate endDate);
 }
