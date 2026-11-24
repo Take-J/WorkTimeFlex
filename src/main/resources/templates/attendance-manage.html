@@ -10,7 +10,7 @@
 <body>
 
 	<header>
-		<h2>勤怠管理（閲覧・出力・修正）</h2>
+		<h2>勤怠管理（閲覧・出力・修正・承認）</h2>
 		<div>
 			<a href="/history">自分の勤怠履歴へ</a> |
 			<a href="/dashboard">ダッシュボードへ戻る</a> |
@@ -19,11 +19,117 @@
 	</header>
 
 	<div class="container">
+		<!-- 承認待ち修正申請一覧（レベル6以上のみ表示） -->
+		<div th:if="${canEdit}" class="card">
+			<h3>承認待ちの勤怠修正申請（<span th:text="${#lists.size(pendingRequests)}">0</span>件）</h3>
+			<table class="history-table">
+				<thead>
+					<tr>
+						<th>社員番号</th>
+						<th>申請者</th>
+						<th>対象日</th>
+						<th>希望出勤</th>
+						<th>希望退勤</th>
+						<th>希望休憩</th>
+						<th>申請理由</th>
+						<th>承認・却下</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:if="${#lists.isEmpty(pendingRequests)}">
+						<td colspan="8">現在、承認待ちの修正申請はありません。</td>
+					</tr>
+					<tr th:each="req : ${pendingRequests}">
+						<td th:text="${req.employeeCode != null ? req.employeeCode : '-'}">EMP001</td>
+						<td th:text="${req.username != null ? req.username : ('ID:' + req.userId)}">山田 太郎</td>
+						<td th:text="${req.workDate}">2026-11-24</td>
+						<td
+							th:text="${req.requestedClockIn != null ? #temporals.format(req.requestedClockIn, 'HH:mm') : '-'}">
+							09:00</td>
+						<td
+							th:text="${req.requestedClockOut != null ? #temporals.format(req.requestedClockOut, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${req.requestedBreakMinutes + '分'}">60分</td>
+						<td th:text="${req.reason}">打刻忘れのため</td>
+						<td>
+							<div class="action-buttons">
+								<form method="post"
+									th:action="@{/attendance/manage/requests/{id}/approve(id=${req.id})}"
+									class="inline-form">
+									<input type="hidden" name="yearMonth" th:value="${targetYM}">
+									<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
+									<button type="submit" class="btn btn-in btn-sm">承認</button>
+								</form>
+								<form method="post" th:action="@{/attendance/manage/requests/{id}/reject(id=${req.id})}"
+									class="inline-form">
+									<input type="hidden" name="yearMonth" th:value="${targetYM}">
+									<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
+									<button type="submit" class="btn btn-danger btn-sm">却下</button>
+								</form>
+							</div>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<!-- 処理済み修正申請履歴（レベル6以上のみ表示） -->
+		<div th:if="${canEdit}" class="card">
+			<h3>処理済みの勤怠修正申請履歴</h3>
+			<table class="history-table">
+				<thead>
+					<tr>
+						<th>申請ID</th>
+						<th>社員番号</th>
+						<th>申請者</th>
+						<th>対象日</th>
+						<th>希望出勤</th>
+						<th>希望退勤</th>
+						<th>希望休憩</th>
+						<th>申請理由</th>
+						<th>結果</th>
+						<th>処理者</th>
+						<th>処理日時</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:if="${#lists.isEmpty(reviewedRequests)}">
+						<td colspan="11">処理済みの修正申請はありません。</td>
+					</tr>
+					<tr th:each="req : ${reviewedRequests}">
+						<td th:text="${'#' + req.id}">#1</td>
+						<td th:text="${req.employeeCode != null ? req.employeeCode : '-'}">EMP001</td>
+						<td th:text="${req.username != null ? req.username : ('ID:' + req.userId)}">山田 太郎</td>
+						<td th:text="${req.workDate}">2026-11-24</td>
+						<td
+							th:text="${req.requestedClockIn != null ? #temporals.format(req.requestedClockIn, 'HH:mm') : '-'}">
+							09:00</td>
+						<td
+							th:text="${req.requestedClockOut != null ? #temporals.format(req.requestedClockOut, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${req.requestedBreakMinutes + '分'}">60分</td>
+						<td th:text="${req.reason}">打刻忘れのため</td>
+						<td>
+							<span th:if="${req.status.name() == 'APPROVED'}" class="badge-approved">承認済</span>
+							<span th:if="${req.status.name() == 'REJECTED'}" class="badge-rejected">却下</span>
+						</td>
+						<td th:text="${req.reviewerName != null ? req.reviewerName : '-'}">管理者</td>
+						<td
+							th:text="${req.reviewedAt != null ? #temporals.format(req.reviewedAt, 'yyyy-MM-dd HH:mm') : '-'}">
+							2026-11-24 11:30</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
 		<div class="card">
+			<div th:if="${successMessage}" class="msg-ok" th:text="${successMessage}"></div>
+			<div th:if="${errorMessage}" class="msg-err" th:text="${errorMessage}"></div>
+
 			<p>
 				権限レベル：<strong th:text="${roleLevel}">5</strong>
-				<span th:if="${!canEdit}">（閲覧専用／CSV出力・修正権限なし）</span>
-				<span th:if="${canEdit}">（CSV出力・修正権限あり）</span>
+				<span th:if="${!canEdit}">（閲覧専用／CSV出力・修正・承認権限なし）</span>
+				<span th:if="${canEdit}">（CSV出力・修正・承認権限あり）</span>
 			</p>
 
 			<form method="get" action="/attendance/manage" class="filter-form">
@@ -49,11 +155,16 @@
 
 			<div class="manage-toolbar">
 				<div>合計実労働時間：<strong th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</strong> 時間</div>
-				<form method="get" action="/attendance/manage/export">
-					<input type="hidden" name="yearMonth" th:value="${targetYM}">
-					<input type="hidden" name="userId" th:value="${selectedUserId}">
-					<button type="submit" class="btn btn-in" th:disabled="${!canExport}">📥 CSVエクスポート</button>
-				</form>
+				<div class="toolbar-actions">
+					<button th:if="${canEdit}" type="button" id="openAddModalBtn" class="btn btn-primary">
+						＋ 勤怠を手動追加
+					</button>
+					<form method="get" action="/attendance/manage/export" class="inline-form">
+						<input type="hidden" name="yearMonth" th:value="${targetYM}">
+						<input type="hidden" name="userId" th:value="${selectedUserId}">
+						<button type="submit" class="btn btn-in" th:disabled="${!canExport}">📥 CSVエクスポート</button>
+					</form>
+				</div>
 			</div>
 
 			<table class="history-table">
@@ -88,13 +199,196 @@
 						<td th:text="${row.totalBreakMinutes + '分'}">60分</td>
 						<td th:text="${(row.workMinutes / 60) + '時間 ' + (row.workMinutes % 60) + '分'}">8時間 0分</td>
 						<td th:if="${canEdit}">
-							<span>編集予定</span>
+							<button type="button" class="btn btn-warning btn-sm edit-btn" th:attr="data-user-id=${row.userId != null ? row.userId : selectedUserId},
+										 data-username=${row.username != null ? row.username : ''},
+										 data-work-date=${row.workDate},
+										 data-clock-in=${row.clockInTime != null ? #temporals.format(row.clockInTime, 'HH:mm') : ''},
+										 data-clock-out=${row.clockOutTime != null ? #temporals.format(row.clockOutTime, 'HH:mm') : ''},
+										 data-break-minutes=${row.totalBreakMinutes},
+										 data-status=${row.status}">
+								修正
+							</button>
 						</td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
 	</div>
+
+	<!-- 勤怠追加・修正モーダル（canEdit が true の場合のみ描画） -->
+	<div th:if="${canEdit}" id="editModal" class="modal-backdrop" style="display: none;">
+		<div class="modal-box">
+			<h3 id="modalTitle">勤怠データ修正</h3>
+			<p id="editTargetLabel"></p>
+
+			<form method="post" action="/attendance/manage/update">
+				<input type="hidden" name="yearMonth" th:value="${targetYM}">
+				<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
+
+				<div class="modal-field" id="modalUserSelectField" style="display: none;">
+					<label for="modalTargetUserSelect">対象ユーザー：</label>
+					<select id="modalTargetUserSelect">
+						<option th:each="u : ${users}" th:value="${u.id}"
+							th:text="${u.employeeCode + ' : ' + u.username}">
+							EMP001 : 佐藤 経理
+						</option>
+					</select>
+				</div>
+
+				<div class="modal-field" id="modalWorkDateField" style="display: none;">
+					<label for="modalWorkDateInput">対象日：</label>
+					<input type="date" id="modalWorkDateInput">
+				</div>
+
+				<input type="hidden" id="editTargetUserId" name="targetUserId">
+				<input type="hidden" id="editWorkDate" name="workDate">
+
+				<div class="modal-field">
+					<label for="editClockIn">出勤時刻：</label>
+					<input type="time" id="editClockIn" name="clockInTime">
+				</div>
+
+				<div class="modal-field">
+					<label for="editClockOut">退勤時刻：</label>
+					<input type="time" id="editClockOut" name="clockOutTime">
+				</div>
+
+				<div class="modal-field">
+					<label for="editBreakMinutes">休憩合計（分）：</label>
+					<input type="number" id="editBreakMinutes" name="totalBreakMinutes" min="0" required>
+				</div>
+
+				<div class="modal-field">
+					<label for="editStatus">ステータス：</label>
+					<select id="editStatus" name="status">
+						<option value="BEFORE_WORK">BEFORE_WORK</option>
+						<option value="WORKING">WORKING</option>
+						<option value="BREAKING">BREAKING</option>
+						<option value="LEFT">LEFT</option>
+					</select>
+				</div>
+
+				<div class="modal-field">
+					<label for="editNote">修正理由・備考：</label>
+					<input type="text" id="editNote" name="note" maxlength="255" placeholder="例：打刻忘れのため手動登録">
+				</div>
+
+				<div class="modal-actions">
+					<button type="submit" class="btn btn-in">保存する</button>
+					<button type="button" id="cancelEditBtn" class="btn btn-secondary">キャンセル</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<script th:if="${canEdit}">
+		document.addEventListener('DOMContentLoaded', () => {
+			const modal = document.getElementById('editModal');
+			const modalTitle = document.getElementById('modalTitle');
+			const openAddBtn = document.getElementById('openAddModalBtn');
+			const cancelBtn = document.getElementById('cancelEditBtn');
+
+			const userSelectField = document.getElementById('modalUserSelectField');
+			const userSelect = document.getElementById('modalTargetUserSelect');
+			const workDateField = document.getElementById('modalWorkDateField');
+			const workDateInput = document.getElementById('modalWorkDateInput');
+
+			const targetUserIdHidden = document.getElementById('editTargetUserId');
+			const workDateHidden = document.getElementById('editWorkDate');
+			const targetLabel = document.getElementById('editTargetLabel');
+
+			const clockInInput = document.getElementById('editClockIn');
+			const clockOutInput = document.getElementById('editClockOut');
+			const breakMinutesInput = document.getElementById('editBreakMinutes');
+			const statusSelect = document.getElementById('editStatus');
+			const noteInput = document.getElementById('editNote');
+
+			function closeModal() {
+				modal.style.display = 'none';
+			}
+
+			openAddBtn?.addEventListener('click', () => {
+				modalTitle.textContent = '勤怠データ手動追加';
+				userSelectField.style.display = 'block';
+				workDateField.style.display = 'block';
+
+				const currentFilterUser = document.getElementById('userId')?.value;
+				if (currentFilterUser) {
+					userSelect.value = currentFilterUser;
+				} else if (userSelect.options.length > 0) {
+					userSelect.selectedIndex = 0;
+				}
+
+				const ymVal = document.getElementById('yearMonth')?.value;
+				const defaultDate = ymVal ? (ymVal + '-01') : new Date().toISOString().slice(0, 10);
+				workDateInput.value = defaultDate;
+
+				targetUserIdHidden.value = userSelect.value;
+				workDateHidden.value = workDateInput.value;
+				targetLabel.textContent = '打刻がない日の勤怠を新規登録します（すでに同日データがある場合は上書き更新されます）。';
+
+				clockInInput.value = '09:00';
+				clockOutInput.value = '18:00';
+				breakMinutesInput.value = '60';
+				statusSelect.value = 'LEFT';
+				noteInput.value = '';
+
+				modal.style.display = 'flex';
+			});
+
+			userSelect?.addEventListener('change', () => {
+				targetUserIdHidden.value = userSelect.value;
+			});
+
+			workDateInput?.addEventListener('change', () => {
+				workDateHidden.value = workDateInput.value;
+			});
+
+			document.querySelectorAll('.edit-btn').forEach(btn => {
+				btn.addEventListener('click', () => {
+					modalTitle.textContent = '勤怠データ修正';
+					userSelectField.style.display = 'none';
+					workDateField.style.display = 'none';
+
+					const userId = btn.dataset.userId;
+					const username = btn.dataset.username;
+					const workDate = btn.dataset.workDate;
+					const clockIn = btn.dataset.clockIn || '';
+					const clockOut = btn.dataset.clockOut || '';
+					const breakMinutes = btn.dataset.breakMinutes || '0';
+					const status = btn.dataset.status || 'LEFT';
+
+					targetUserIdHidden.value = userId;
+					workDateHidden.value = workDate;
+					targetLabel.textContent = (username ? username + '（ID: ' + userId + '）' : 'ユーザーID: ' + userId)
+						+ ' / 対象日: ' + workDate;
+					clockInInput.value = clockIn;
+					clockOutInput.value = clockOut;
+					breakMinutesInput.value = breakMinutes;
+					statusSelect.value = status;
+					noteInput.value = '';
+
+					modal.style.display = 'flex';
+				});
+			});
+
+			cancelBtn?.addEventListener('click', closeModal);
+
+			modal?.addEventListener('click', (e) => {
+				if (e.target === modal) {
+					closeModal();
+				}
+			});
+
+			document.querySelectorAll('form').forEach(form => {
+				form.addEventListener('submit', () => {
+					form.querySelectorAll('button[type="submit"]').forEach(btn => {
+						btn.disabled = true;
+					});
+				});
+			});
+		});
+	</script>
 
 </body>
 

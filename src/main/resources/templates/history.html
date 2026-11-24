@@ -21,6 +21,9 @@
 
 	<div class="container">
 		<div class="card">
+			<div th:if="${successMessage}" class="msg-ok" th:text="${successMessage}"></div>
+			<div th:if="${errorMessage}" class="msg-err" th:text="${errorMessage}"></div>
+
 			<form method="get" action="/history">
 				<label for="yearMonth">対象月選択：</label>
 				<input type="month" id="yearMonth" name="yearMonth" th:value="${targetYM}">
@@ -43,6 +46,9 @@
 			</div>
 
 			<div class="toolbar">
+				<button type="button" id="openNewReqModalBtn" class="btn btn-primary">
+					＋ 未打刻日の修正申請
+				</button>
 				<a th:href="@{/history/export(yearMonth=${targetYM})}" class="btn btn-in">
 					📥 CSVエクスポート
 				</a>
@@ -57,11 +63,12 @@
 						<th>退勤時間</th>
 						<th>休憩合計</th>
 						<th>実労働時間</th>
+						<th>操作</th>
 					</tr>
 				</thead>
 				<tbody>
 					<tr th:if="${#lists.isEmpty(dailySummaries)}">
-						<td colspan="6">該当する勤怠データがありません。</td>
+						<td colspan="7">該当する勤怠データがありません。</td>
 					</tr>
 					<tr th:each="row : ${dailySummaries}">
 						<td th:text="${row.workDate}">2026-11-16</td>
@@ -72,11 +79,179 @@
 							18:00</td>
 						<td th:text="${row.totalBreakMinutes + '分'}">60分</td>
 						<td th:text="${(row.workMinutes / 60) + '時間 ' + (row.workMinutes % 60) + '分'}">8時間 0分</td>
+						<td>
+							<button type="button" class="btn btn-warning btn-sm req-btn" th:attr="data-work-date=${row.workDate},
+										 data-clock-in=${row.clockInTime != null ? #temporals.format(row.clockInTime, 'HH:mm') : ''},
+										 data-clock-out=${row.clockOutTime != null ? #temporals.format(row.clockOutTime, 'HH:mm') : ''},
+										 data-break-minutes=${row.totalBreakMinutes},
+										 data-status=${row.status}">
+								修正申請
+							</button>
+						</td>
+					</tr>
+				</tbody>
+			</table>
+		</div>
+
+		<!-- 自分の修正申請履歴 -->
+		<div class="card">
+			<h3>勤怠修正申請の履歴</h3>
+			<table class="history-table">
+				<thead>
+					<tr>
+						<th>対象日</th>
+						<th>希望出勤</th>
+						<th>希望退勤</th>
+						<th>希望休憩</th>
+						<th>申請理由</th>
+						<th>状態</th>
+						<th>確認者</th>
+					</tr>
+				</thead>
+				<tbody>
+					<tr th:if="${#lists.isEmpty(myRequests)}">
+						<td colspan="7">修正申請の履歴はありません。</td>
+					</tr>
+					<tr th:each="req : ${myRequests}">
+						<td th:text="${req.workDate}">2026-11-16</td>
+						<td
+							th:text="${req.requestedClockIn != null ? #temporals.format(req.requestedClockIn, 'HH:mm') : '-'}">
+							09:00</td>
+						<td
+							th:text="${req.requestedClockOut != null ? #temporals.format(req.requestedClockOut, 'HH:mm') : '-'}">
+							18:00</td>
+						<td th:text="${req.requestedBreakMinutes + '分'}">60分</td>
+						<td th:text="${req.reason}">打刻忘れのため</td>
+						<td>
+							<span th:if="${req.status.name() == 'PENDING'}" class="badge-pending">申請中</span>
+							<span th:if="${req.status.name() == 'APPROVED'}" class="badge-approved">承認済</span>
+							<span th:if="${req.status.name() == 'REJECTED'}" class="badge-rejected">却下</span>
+						</td>
+						<td th:text="${req.reviewerName != null ? req.reviewerName : '-'}">-</td>
 					</tr>
 				</tbody>
 			</table>
 		</div>
 	</div>
+
+	<!-- 勤怠修正申請モーダル -->
+	<div id="reqModal" class="modal-backdrop" style="display: none;">
+		<div class="modal-box">
+			<h3 id="reqModalTitle">勤怠修正申請</h3>
+			<p id="reqTargetLabel"></p>
+
+			<form method="post" action="/history/correction-request">
+				<input type="hidden" name="yearMonth" th:value="${targetYM}">
+
+				<div class="modal-field" id="reqWorkDateField">
+					<label for="reqWorkDateInput">対象日：</label>
+					<input type="date" id="reqWorkDateInput" name="workDate" required>
+				</div>
+
+				<div class="modal-field">
+					<label for="reqClockIn">希望出勤時刻：</label>
+					<input type="time" id="reqClockIn" name="requestedClockIn">
+				</div>
+
+				<div class="modal-field">
+					<label for="reqClockOut">希望退勤時刻：</label>
+					<input type="time" id="reqClockOut" name="requestedClockOut">
+				</div>
+
+				<div class="modal-field">
+					<label for="reqBreakMinutes">希望休憩合計（分）：</label>
+					<input type="number" id="reqBreakMinutes" name="requestedBreakMinutes" min="0" value="60" required>
+				</div>
+
+				<div class="modal-field">
+					<label for="reqStatus">希望ステータス：</label>
+					<select id="reqStatus" name="requestedStatus">
+						<option value="LEFT">LEFT（退勤済）</option>
+						<option value="WORKING">WORKING（出勤中）</option>
+						<option value="BREAKING">BREAKING（休憩中）</option>
+						<option value="BEFORE_WORK">BEFORE_WORK（未出勤）</option>
+					</select>
+				</div>
+
+				<div class="modal-field">
+					<label for="reqReason">申請理由（必須）：</label>
+					<input type="text" id="reqReason" name="reason" maxlength="255" required placeholder="例：退勤打刻忘れのため">
+				</div>
+
+				<div class="modal-actions">
+					<button type="submit" class="btn btn-in">申請を送信</button>
+					<button type="button" id="cancelReqBtn" class="btn btn-secondary">キャンセル</button>
+				</div>
+			</form>
+		</div>
+	</div>
+
+	<script>
+		document.addEventListener('DOMContentLoaded', () => {
+			const modal = document.getElementById('reqModal');
+			const modalTitle = document.getElementById('reqModalTitle');
+			const targetLabel = document.getElementById('reqTargetLabel');
+			const openNewBtn = document.getElementById('openNewReqModalBtn');
+			const cancelBtn = document.getElementById('cancelReqBtn');
+
+			const workDateInput = document.getElementById('reqWorkDateInput');
+			const clockInInput = document.getElementById('reqClockIn');
+			const clockOutInput = document.getElementById('reqClockOut');
+			const breakMinutesInput = document.getElementById('reqBreakMinutes');
+			const statusSelect = document.getElementById('reqStatus');
+			const reasonInput = document.getElementById('reqReason');
+
+			function closeModal() {
+				modal.style.display = 'none';
+			}
+
+			openNewBtn?.addEventListener('click', () => {
+				modalTitle.textContent = '未打刻日の勤怠修正申請';
+				targetLabel.textContent = '打刻がない日の勤怠登録を管理者に依頼します。';
+				workDateInput.readOnly = false;
+
+				const ymVal = document.getElementById('yearMonth')?.value;
+				workDateInput.value = ymVal ? (ymVal + '-01') : new Date().toISOString().slice(0, 10);
+				clockInInput.value = '09:00';
+				clockOutInput.value = '18:00';
+				breakMinutesInput.value = '60';
+				statusSelect.value = 'LEFT';
+				reasonInput.value = '';
+
+				modal.style.display = 'flex';
+			});
+
+			document.querySelectorAll('.req-btn').forEach(btn => {
+				btn.addEventListener('click', () => {
+					const workDate = btn.dataset.workDate;
+					const clockIn = btn.dataset.clockIn || '';
+					const clockOut = btn.dataset.clockOut || '';
+					const breakMinutes = btn.dataset.breakMinutes || '0';
+					const status = btn.dataset.status || 'LEFT';
+
+					modalTitle.textContent = '勤怠修正申請';
+					targetLabel.textContent = '対象日: ' + workDate + ' の修正内容を申請します。';
+					workDateInput.value = workDate;
+					workDateInput.readOnly = true;
+					clockInInput.value = clockIn;
+					clockOutInput.value = clockOut;
+					breakMinutesInput.value = breakMinutes;
+					statusSelect.value = status;
+					reasonInput.value = '';
+
+					modal.style.display = 'flex';
+				});
+			});
+
+			cancelBtn?.addEventListener('click', closeModal);
+
+			modal?.addEventListener('click', (e) => {
+				if (e.target === modal) {
+					closeModal();
+				}
+			});
+		});
+	</script>
 
 </body>
 

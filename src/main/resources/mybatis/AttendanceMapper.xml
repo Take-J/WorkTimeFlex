@@ -146,14 +146,41 @@
 		clock_in_time AS clockInTime,
 		clock_out_time AS clockOutTime,
 		break_start_time AS breakStartTime,
-		total_break_minutes AS totalBreakMinutes,
+		total_break_minutes AS
+		totalBreakMinutes,
 		work_minutes AS workMinutes,
 		status,
 		note,
-		created_at AS createdAt,
+		created_at
+		AS createdAt,
 		updated_at AS updatedAt
 		FROM attendances
-		WHERE work_date BETWEEN #{startDate} AND #{endDate}
-		ORDER BY work_date ASC, user_id ASC, id ASC
+		WHERE work_date
+		BETWEEN #{startDate} AND #{endDate}
+		ORDER BY work_date ASC, user_id
+		ASC, id ASC
 	</select>
+
+	<!-- 管理者による勤怠データ修正 -->
+	<update id="updateByAdmin"
+		parameterType="com.example.app.model.Attendance">
+		UPDATE attendances
+		SET
+		clock_in_time = #{clockInTime},
+		clock_out_time = #{clockOutTime},
+		break_start_time = #{breakStartTime},
+		total_break_minutes = #{totalBreakMinutes},
+		work_minutes = #{workMinutes},
+		status = #{status},
+		note = #{note},
+		updated_at = NOW()
+		WHERE id = #{id}
+	</update>
+
+	<!-- ID指定での勤怠レコード削除 -->
+	<delete id="deleteById">
+		DELETE FROM attendances
+		WHERE id = #{id}
+	</delete>
+
 </mapper>

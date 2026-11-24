@@ -1,0 +1,207 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper
+	namespace="com.example.app.mapper.AttendanceCorrectionRequestMapper">
+
+	<insert id="insert"
+		parameterType="com.example.app.model.AttendanceCorrectionRequest"
+		useGeneratedKeys="true" keyProperty="id">
+		INSERT INTO
+		attendance_correction_requests (
+		user_id,
+		work_date,
+		requested_clock_in,
+		requested_clock_out,
+		requested_break_minutes,
+		requested_status,
+		reason,
+		status
+		) VALUES (
+		#{userId},
+		#{workDate},
+		#{requestedClockIn},
+		#{requestedClockOut},
+		#{requestedBreakMinutes},
+		#{requestedStatus},
+		#{reason},
+		#{status}
+		)
+	</insert>
+
+	<select id="findById"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		id,
+		user_id AS userId,
+		work_date AS workDate,
+		requested_clock_in AS requestedClockIn,
+		requested_clock_out AS
+		requestedClockOut,
+		requested_break_minutes AS requestedBreakMinutes,
+		requested_status AS requestedStatus,
+		reason,
+		status,
+		reviewed_by AS
+		reviewedBy,
+		reviewed_at AS reviewedAt,
+		created_at AS createdAt,
+		updated_at AS updatedAt
+		FROM attendance_correction_requests
+		WHERE id =
+		#{id}
+	</select>
+
+	<select id="findByUserId"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		r.id,
+		r.user_id AS userId,
+		u.employee_code AS
+		employeeCode,
+		u.username AS username,
+		r.work_date AS workDate,
+		r.requested_clock_in AS requestedClockIn,
+		r.requested_clock_out AS
+		requestedClockOut,
+		r.requested_break_minutes AS requestedBreakMinutes,
+		r.requested_status AS requestedStatus,
+		r.reason,
+		r.status,
+		r.reviewed_by
+		AS reviewedBy,
+		rev.username AS reviewerName,
+		r.reviewed_at AS
+		reviewedAt,
+		r.created_at AS createdAt,
+		r.updated_at AS updatedAt
+		FROM
+		attendance_correction_requests r
+		LEFT JOIN users u ON
+		r.user_id = u.id
+		LEFT JOIN users rev ON r.reviewed_by = rev.id
+		WHERE
+		r.user_id =
+		#{userId}
+		ORDER BY r.created_at DESC, r.id DESC
+	</select>
+
+	<select id="findPendingWithUserInfo"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		r.id,
+		r.user_id AS userId,
+		u.employee_code AS
+		employeeCode,
+		u.username AS username,
+		r.work_date AS workDate,
+		r.requested_clock_in AS requestedClockIn,
+		r.requested_clock_out AS
+		requestedClockOut,
+		r.requested_break_minutes AS requestedBreakMinutes,
+		r.requested_status AS requestedStatus,
+		r.reason,
+		r.status,
+		r.reviewed_by
+		AS reviewedBy,
+		r.reviewed_at AS reviewedAt,
+		r.created_at AS createdAt,
+		r.updated_at AS updatedAt
+		FROM attendance_correction_requests r
+		LEFT
+		JOIN users u ON
+		r.user_id = u.id
+		WHERE r.status = 'PENDING'
+		ORDER BY
+		r.work_date ASC,
+		r.created_at ASC, r.id ASC
+	</select>
+
+	<select id="findAllWithUserInfo"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		r.id,
+		r.user_id AS userId,
+		u.employee_code AS
+		employeeCode,
+		u.username AS username,
+		r.work_date AS workDate,
+		r.requested_clock_in AS requestedClockIn,
+		r.requested_clock_out AS
+		requestedClockOut,
+		r.requested_break_minutes AS requestedBreakMinutes,
+		r.requested_status AS requestedStatus,
+		r.reason,
+		r.status,
+		r.reviewed_by
+		AS reviewedBy,
+		rev.username AS reviewerName,
+		r.reviewed_at AS
+		reviewedAt,
+		r.created_at AS createdAt,
+		r.updated_at AS updatedAt
+		FROM
+		attendance_correction_requests r
+		LEFT JOIN users u ON
+		r.user_id = u.id
+		LEFT JOIN users rev ON r.reviewed_by = rev.id
+		ORDER BY
+		r.created_at
+		DESC, r.id DESC
+	</select>
+
+	<update id="updateReviewStatus">
+		UPDATE attendance_correction_requests
+		SET
+		status =
+		#{status},
+		reviewed_by = #{reviewedBy},
+		reviewed_at = NOW(),
+		updated_at =
+		NOW()
+		WHERE id = #{id}
+		AND status = 'PENDING'
+	</update>
+
+	<select id="findReviewedWithUserInfo"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		r.id,
+		r.user_id AS userId,
+		u.employee_code AS employeeCode,
+		u.username AS username,
+		r.work_date AS workDate,
+		r.requested_clock_in AS requestedClockIn,
+		r.requested_clock_out AS requestedClockOut,
+		r.requested_break_minutes AS requestedBreakMinutes,
+		r.requested_status AS requestedStatus,
+		r.reason,
+		r.status,
+		r.reviewed_by AS reviewedBy,
+		rev.username AS reviewerName,
+		r.reviewed_at AS reviewedAt,
+		r.created_at AS createdAt,
+		r.updated_at AS updatedAt
+		FROM attendance_correction_requests r
+		LEFT JOIN users u ON
+		r.user_id = u.id
+		LEFT JOIN users rev ON r.reviewed_by = rev.id
+		WHERE
+		r.status IN ('APPROVED', 'REJECTED')
+		ORDER BY r.reviewed_at DESC, r.id
+		DESC
+	</select>
+
+	<update id="rejectOtherPendingByUserAndDate">
+		UPDATE attendance_correction_requests
+		SET
+		status = 'REJECTED',
+		reviewed_by = #{reviewedBy},
+		reviewed_at = NOW(),
+		updated_at = NOW()
+		WHERE user_id = #{userId}
+		AND work_date = #{workDate}
+		AND id != #{excludeId}
+		AND status = 'PENDING'
+	</update>
+</mapper>

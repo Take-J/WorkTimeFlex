@@ -35,7 +35,26 @@
 			<p id="message"></p>
 		</div>
 	</div>
+	<!-- 自分の勤務/休憩リアルタイム表示バー -->
+	<div id="selfTimeWidget" class="rt-widget">
+		<span id="rtModeLabel" class="rt-mode-badge">勤務時間</span>
+		<strong id="rtCounterText" class="rt-counter">0時間 00分</strong>
+		<button type="button" id="rtToggleModeBtn" class="btn btn-secondary btn-sm">休憩カウント切替</button>
+		<button type="button" id="openTeamModalBtn" class="btn btn-info btn-sm">チーム状況</button>
+	</div>
 
+	<!-- 同じチームメンバーの現在ステータスのみを表示するポップアップモーダル -->
+	<div id="teamStatusModal" class="modal-backdrop" style="display: none;">
+		<div class="modal-box">
+			<div class="rt-modal-header">
+				<h3>チームメンバー現在ステータス</h3>
+				<button type="button" id="closeTeamModalBtn" class="btn btn-secondary btn-sm">閉じる</button>
+			</div>
+			<ul id="teamStatusList" class="rt-member-list">
+				<li>読み込み中...</li>
+			</ul>
+		</div>
+	</div>
 </body>
 
 </html>

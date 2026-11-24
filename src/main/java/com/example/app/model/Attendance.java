@@ -16,6 +16,8 @@ public class Attendance {
 	private int workMinutes = 0;
 	private Status status = Status.BEFORE_WORK;
 	private LocalDateTime breakStartTime;
+	private String note;
+
 	public enum Status {
 		BEFORE_WORK, WORKING, BREAKING, LEFT
 	}

@@ -289,4 +289,84 @@ public class AttendanceService {
 
 		return summaries;
 	}
+
+	@Transactional
+	public void updateDailyAttendance(
+			User actor,
+			Long targetUserId,
+			LocalDate workDate,
+			String clockInStr,
+			String clockOutStr,
+			int totalBreakMinutes,
+			Attendance.Status status,
+			String note) {
+
+		int actorLevel = getRoleLevel(actor);
+		if (!canEditAttendance(actorLevel)) {
+			throw new SecurityException("勤怠を修正する権限がありません。");
+		}
+		if (targetUserId == null || workDate == null) {
+			throw new IllegalArgumentException("対象ユーザーと対象日は必須です。");
+		}
+		if (totalBreakMinutes < 0) {
+			throw new IllegalArgumentException("休憩合計時間は0分以上で入力してください。");
+		}
+
+		java.time.LocalDateTime clockInTime = (clockInStr != null && !clockInStr.isBlank())
+				? workDate.atTime(java.time.LocalTime.parse(clockInStr))
+				: null;
+
+		java.time.LocalDateTime clockOutTime = (clockOutStr != null && !clockOutStr.isBlank())
+				? workDate.atTime(java.time.LocalTime.parse(clockOutStr))
+				: null;
+
+		if (clockInTime != null && clockOutTime != null && clockOutTime.isBefore(clockInTime)) {
+			throw new IllegalArgumentException("退勤時刻は出勤時刻より後に設定してください。");
+		}
+
+		int calculatedWorkMinutes = 0;
+		if (clockInTime != null && clockOutTime != null) {
+			long totalMinutes = Duration.between(clockInTime, clockOutTime).toMinutes();
+			calculatedWorkMinutes = (int) Math.max(0, totalMinutes - totalBreakMinutes);
+		}
+
+		Attendance.Status effectiveStatus = (status != null)
+				? status
+				: (clockOutTime != null ? Attendance.Status.LEFT : Attendance.Status.WORKING);
+
+		List<Attendance> dayRecords = attendanceMapper.findByUserIdAndWorkDateBetween(targetUserId, workDate, workDate);
+
+		if (dayRecords.isEmpty()) {
+			Attendance newAtt = new Attendance();
+			newAtt.setUserId(targetUserId);
+			newAtt.setWorkDate(workDate);
+			newAtt.setClockInTime(clockInTime);
+			newAtt.setClockOutTime(clockOutTime);
+			newAtt.setBreakStartTime(null);
+			newAtt.setTotalBreakMinutes(totalBreakMinutes);
+			newAtt.setWorkMinutes(calculatedWorkMinutes);
+			newAtt.setStatus(effectiveStatus);
+			attendanceMapper.insert(newAtt);
+
+			if (newAtt.getId() != null) {
+				newAtt.setNote(note);
+				attendanceMapper.updateByAdmin(newAtt);
+			}
+		} else {
+			Attendance primary = dayRecords.get(0);
+			primary.setClockInTime(clockInTime);
+			primary.setClockOutTime(clockOutTime);
+			primary.setBreakStartTime(null);
+			primary.setTotalBreakMinutes(totalBreakMinutes);
+			primary.setWorkMinutes(calculatedWorkMinutes);
+			primary.setStatus(effectiveStatus);
+			primary.setNote(note);
+			attendanceMapper.updateByAdmin(primary);
+
+			for (int i = 1; i < dayRecords.size(); i++) {
+				attendanceMapper.deleteById(dayRecords.get(i).getId());
+			}
+		}
+	}
+
 }

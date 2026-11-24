@@ -42,4 +42,11 @@ public interface AttendanceMapper {
 	List<Attendance> findAllByWorkDateBetween(
 			@Param("startDate") LocalDate startDate,
 			@Param("endDate") LocalDate endDate);
+
+	// 管理者による勤怠データ修正
+	int updateByAdmin(Attendance attendance);
+
+	// ID指定での勤怠レコード削除（同日複数レコードの集約整理用）
+	int deleteById(@Param("id") Long id);
+
 }

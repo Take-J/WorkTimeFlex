@@ -2,7 +2,9 @@ package com.example.app.controller;
 
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.time.LocalDate;
 import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 
 import jakarta.servlet.http.HttpServletResponse;
@@ -11,19 +13,28 @@ import jakarta.servlet.http.HttpSession;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import com.example.app.model.Attendance;
+import com.example.app.model.AttendanceCorrectionRequest;
 import com.example.app.model.DailyAttendanceSummary;
 import com.example.app.model.User;
+import com.example.app.service.AttendanceCorrectionService;
 import com.example.app.service.AttendanceService;
 
 @Controller
 public class AttendanceHistoryController {
 
 	private final AttendanceService attendanceService;
+	private final AttendanceCorrectionService correctionService;
 
-	public AttendanceHistoryController(AttendanceService attendanceService) {
+	public AttendanceHistoryController(
+			AttendanceService attendanceService,
+			AttendanceCorrectionService correctionService) {
 		this.attendanceService = attendanceService;
+		this.correctionService = correctionService;
 	}
 
 	@GetMapping("/history")
@@ -55,14 +66,55 @@ public class AttendanceHistoryController {
 		int overtimeMinutes = Math.max(0, totalWorkMinutes - prescribedMinutes);
 		int deficitMinutes = Math.max(0, prescribedMinutes - totalWorkMinutes);
 
+		List<AttendanceCorrectionRequest> myRequests = correctionService.getMyRequests(loginUser.getId());
+
 		model.addAttribute("dailySummaries", dailySummaries);
 		model.addAttribute("targetYM", targetYM.toString());
 		model.addAttribute("totalHours", totalWorkMinutes / 60.0);
 		model.addAttribute("overtimeHours", overtimeMinutes / 60.0);
 		model.addAttribute("deficitHours", deficitMinutes / 60.0);
 		model.addAttribute("canManageAttendance", canManageAttendance);
+		model.addAttribute("myRequests", myRequests);
 
 		return "history";
+	}
+
+	@PostMapping("/history/correction-request")
+	public String submitCorrectionRequest(
+			@RequestParam("workDate") String workDateStr,
+			@RequestParam(value = "requestedClockIn", required = false) String requestedClockIn,
+			@RequestParam(value = "requestedClockOut", required = false) String requestedClockOut,
+			@RequestParam(value = "requestedBreakMinutes", defaultValue = "0") int requestedBreakMinutes,
+			@RequestParam(value = "requestedStatus", required = false) Attendance.Status requestedStatus,
+			@RequestParam("reason") String reason,
+			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
+			HttpSession session,
+			RedirectAttributes redirectAttributes) {
+
+		User loginUser = (User) session.getAttribute("loginUser");
+		if (loginUser == null) {
+			return "redirect:/login";
+		}
+
+		try {
+			LocalDate workDate = LocalDate.parse(workDateStr);
+			correctionService.submitRequest(
+					loginUser.getId(),
+					workDate,
+					requestedClockIn,
+					requestedClockOut,
+					requestedBreakMinutes,
+					requestedStatus,
+					reason);
+			redirectAttributes.addFlashAttribute("successMessage", workDate + " の勤怠修正申請を送信しました。");
+		} catch (IllegalArgumentException | DateTimeParseException e) {
+			redirectAttributes.addFlashAttribute("errorMessage", "申請に失敗しました: " + e.getMessage());
+		}
+
+		if (yearMonthStr != null && !yearMonthStr.isBlank()) {
+			return "redirect:/history?yearMonth=" + yearMonthStr;
+		}
+		return "redirect:/history";
 	}
 
 	@GetMapping("/history/export")
