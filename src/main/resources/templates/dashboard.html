@@ -35,7 +35,7 @@
 			<p id="message"></p>
 		</div>
 	</div>
-	<!-- 自分の勤務/休憩リアルタイム表示バー -->
+	<!-- 自分の勤務時間（休憩中は休憩時間カウントに切替可）リアルタイム表示バー -->
 	<div id="selfTimeWidget" class="rt-widget">
 		<span id="rtModeLabel" class="rt-mode-badge">勤務時間</span>
 		<strong id="rtCounterText" class="rt-counter">0時間 00分</strong>
@@ -55,6 +55,8 @@
 			</ul>
 		</div>
 	</div>
+
+	<script th:src="@{/js/realtime-status.js}"></script>
 </body>
 
 </html>
