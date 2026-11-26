@@ -1,4 +1,15 @@
+let currentStatus = 'BEFORE_WORK';
+let isSubmitting = false;
+
+function disableAllStampButtons() {
+    ['btnClockIn', 'btnBreakIn', 'btnBreakOut', 'btnClockOut'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) btn.disabled = true;
+    });
+}
+
 function updateButtonStates(status) {
+    currentStatus = status || 'BEFORE_WORK';
     const btnIn = document.getElementById('btnClockIn');
     const btnBreakIn = document.getElementById('btnBreakIn');
     const btnBreakOut = document.getElementById('btnBreakOut');
@@ -46,8 +57,12 @@ function setStatusLabel(status) {
     statusEl.innerText = statusTextMap[status] || '未出勤';
 }
 
-function clockIn() {
-    fetch('/api/attendance/clock-in', { method: 'POST' })
+function postStamp(url, defaultNextStatus, successMsg, successColor) {
+    if (isSubmitting) return;
+    isSubmitting = true;
+    disableAllStampButtons();
+
+    fetch(url, { method: 'POST' })
         .then(response => {
             if (!response.ok) {
                 return response.text().then(text => { throw new Error(text); });
@@ -55,71 +70,34 @@ function clockIn() {
             return response.json();
         })
         .then(data => {
-            const nextStatus = data.status || 'WORKING';
-            setMessage('出勤打刻が完了しました！', 'green');
+            const nextStatus = data.status || defaultNextStatus;
+            setMessage(successMsg, successColor);
             setStatusLabel(nextStatus);
             updateButtonStates(nextStatus);
         })
         .catch(error => {
             setMessage('エラー: ' + error.message, 'red');
+            updateButtonStates(currentStatus);
+        })
+        .finally(() => {
+            isSubmitting = false;
         });
+}
+
+function clockIn() {
+    postStamp('/api/attendance/clock-in', 'WORKING', '出勤打刻が完了しました！', 'green');
 }
 
 function clockOut() {
-    fetch('/api/attendance/clock-out', { method: 'POST' })
-        .then(response => {
-            if (!response.ok) {
-                return response.text().then(text => { throw new Error(text); });
-            }
-            return response.json();
-        })
-        .then(data => {
-            const nextStatus = data.status || 'LEFT';
-            setMessage('退勤打刻が完了しました！お疲れ様でした！', 'green');
-            setStatusLabel(nextStatus);
-            updateButtonStates(nextStatus);
-        })
-        .catch(error => {
-            setMessage('エラー: ' + error.message, 'red');
-        });
+    postStamp('/api/attendance/clock-out', 'LEFT', '退勤打刻が完了しました！お疲れ様でした！', 'green');
 }
 
 function breakIn() {
-    fetch('/api/attendance/break-in', { method: 'POST' })
-        .then(response => {
-            if (!response.ok) {
-                return response.text().then(text => { throw new Error(text); });
-            }
-            return response.json();
-        })
-        .then(data => {
-            const nextStatus = data.status || 'BREAKING';
-            setMessage('休憩を開始しました。', 'orange');
-            setStatusLabel(nextStatus);
-            updateButtonStates(nextStatus);
-        })
-        .catch(error => {
-            setMessage('エラー: ' + error.message, 'red');
-        });
+    postStamp('/api/attendance/break-in', 'BREAKING', '休憩を開始しました。', 'orange');
 }
 
 function breakOut() {
-    fetch('/api/attendance/break-out', { method: 'POST' })
-        .then(response => {
-            if (!response.ok) {
-                return response.text().then(text => { throw new Error(text); });
-            }
-            return response.json();
-        })
-        .then(data => {
-            const nextStatus = data.status || 'WORKING';
-            setMessage('休憩を終了しました。お仕事再開です！', 'green');
-            setStatusLabel(nextStatus);
-            updateButtonStates(nextStatus);
-        })
-        .catch(error => {
-            setMessage('エラー: ' + error.message, 'red');
-        });
+    postStamp('/api/attendance/break-out', 'WORKING', '休憩を終了しました。お仕事再開です！', 'green');
 }
 
 document.addEventListener('DOMContentLoaded', () => {

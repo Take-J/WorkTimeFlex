@@ -15,7 +15,11 @@ public class LoginCheckInterceptor implements HandlerInterceptor {
 			throws Exception {
 		HttpSession session = request.getSession(false);
 		if (session == null || session.getAttribute("loginUser") == null) {
-			response.sendRedirect("/login");
+			if (request.getRequestURI().startsWith("/api/")) {
+				response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "セッションが切れています。再度ログインしてください。");
+			} else {
+				response.sendRedirect("/login");
+			}
 			return false;
 		}
 		return true;

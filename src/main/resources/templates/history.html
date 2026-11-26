@@ -32,6 +32,10 @@
 
 			<div class="summary-box">
 				<div class="summary-item">
+					<h4>所定労働時間（平日）</h4>
+					<p><span th:text="${#numbers.formatDecimal(prescribedHours, 1, 1)}">160.0</span> 時間</p>
+				</div>
+				<div class="summary-item">
 					<h4>総労働時間</h4>
 					<p><span th:text="${#numbers.formatDecimal(totalHours, 1, 1)}">0.0</span> 時間</p>
 				</div>
@@ -249,6 +253,14 @@
 				if (e.target === modal) {
 					closeModal();
 				}
+			});
+
+			document.querySelectorAll('form[method="post"]').forEach(form => {
+				form.addEventListener('submit', () => {
+					form.querySelectorAll('button[type="submit"]').forEach(btn => {
+						btn.disabled = true;
+					});
+				});
 			});
 		});
 	</script>

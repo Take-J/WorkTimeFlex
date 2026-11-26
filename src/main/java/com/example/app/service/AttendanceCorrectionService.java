@@ -64,7 +64,7 @@ public class AttendanceCorrectionService {
 				? requestedStatus
 				: (clockOut != null ? Attendance.Status.LEFT : Attendance.Status.WORKING);
 
-		validateStatusAndTimes(effectiveStatus, clockIn, clockOut);
+		attendanceService.validateStatusAndTimes(effectiveStatus, clockIn, clockOut);
 
 		AttendanceCorrectionRequest req = new AttendanceCorrectionRequest();
 		req.setUserId(applicantUserId);
@@ -77,21 +77,6 @@ public class AttendanceCorrectionService {
 		req.setStatus(AttendanceCorrectionRequest.RequestStatus.PENDING);
 
 		requestMapper.insert(req);
-	}
-
-	private void validateStatusAndTimes(
-			Attendance.Status status,
-			LocalDateTime clockIn,
-			LocalDateTime clockOut) {
-		if (status == Attendance.Status.LEFT && clockOut == null) {
-			throw new IllegalArgumentException("ステータスがLEFT（退勤済）の場合は退勤時刻を入力してください。");
-		}
-		if ((status == Attendance.Status.WORKING || status == Attendance.Status.BREAKING) && clockOut != null) {
-			throw new IllegalArgumentException("出勤中・休憩中のステータスでは退勤時刻を入力できません。");
-		}
-		if (status == Attendance.Status.BEFORE_WORK && (clockIn != null || clockOut != null)) {
-			throw new IllegalArgumentException("未出勤（BEFORE_WORK）のステータスでは出勤・退勤時刻を入力できません。");
-		}
 	}
 
 	public List<AttendanceCorrectionRequest> getMyRequests(Long userId) {

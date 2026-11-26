@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.example.app.mapper.UserMapper;
+import com.example.app.model.Attendance;
 import com.example.app.model.DailyAttendanceSummary;
 import com.example.app.model.User;
 import com.example.app.service.AttendanceService;
@@ -42,24 +43,34 @@ public class AttendanceRealtimeApiController {
 		LocalDate today = LocalDate.now();
 		YearMonth currentYM = YearMonth.from(today);
 
-		// 1. 自分の本日の集計（勤務時間・休憩時間・ステータス）
-		List<DailyAttendanceSummary> mySummaries = attendanceService.getDailySummaries(loginUser.getId(), currentYM);
-		DailyAttendanceSummary myToday = mySummaries.stream()
-				.filter(s -> today.equals(s.getWorkDate()))
-				.findFirst()
-				.orElse(null);
+		// 1. 自分の本日の勤怠情報（1日複数セッション合算＋最新セッションの状態・開始時刻）
+		List<Attendance> todayRecords = attendanceService.getTodayAttendances(loginUser.getId());
 
 		Map<String, Object> selfInfo = new HashMap<>();
-		if (myToday != null) {
-			selfInfo.put("status", myToday.getStatus() != null ? myToday.getStatus().name() : "BEFORE_WORK");
-			selfInfo.put("workMinutes", myToday.getWorkMinutes());
-			selfInfo.put("totalBreakMinutes", myToday.getTotalBreakMinutes());
-			selfInfo.put("clockInTime", myToday.getClockInTime() != null ? myToday.getClockInTime().toString() : null);
+		if (!todayRecords.isEmpty()) {
+			Attendance latest = todayRecords.get(todayRecords.size() - 1);
+			int completedWorkMinutes = todayRecords.stream()
+					.filter(a -> !Objects.equals(a.getId(), latest.getId()) || a.getStatus() == Attendance.Status.LEFT)
+					.mapToInt(Attendance::getWorkMinutes)
+					.sum();
+			int totalBreakMinutes = todayRecords.stream()
+					.mapToInt(Attendance::getTotalBreakMinutes)
+					.sum();
+
+			selfInfo.put("status", latest.getStatus() != null ? latest.getStatus().name() : "BEFORE_WORK");
+			selfInfo.put("workMinutes", completedWorkMinutes);
+			selfInfo.put("totalBreakMinutes", totalBreakMinutes);
+			selfInfo.put("currentSessionBreakMinutes", latest.getTotalBreakMinutes());
+			selfInfo.put("clockInTime", latest.getClockInTime() != null ? latest.getClockInTime().toString() : null);
+			selfInfo.put("breakStartTime",
+					latest.getBreakStartTime() != null ? latest.getBreakStartTime().toString() : null);
 		} else {
 			selfInfo.put("status", "BEFORE_WORK");
 			selfInfo.put("workMinutes", 0);
 			selfInfo.put("totalBreakMinutes", 0);
+			selfInfo.put("currentSessionBreakMinutes", 0);
 			selfInfo.put("clockInTime", null);
+			selfInfo.put("breakStartTime", null);
 		}
 
 		// 2. 同じチーム（teamId一致）のメンバー全員の現在ステータスのみを取得

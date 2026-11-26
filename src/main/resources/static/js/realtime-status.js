@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
         status: 'BEFORE_WORK',
         workMinutes: 0,
         totalBreakMinutes: 0,
+        currentSessionBreakMinutes: 0,
         clockInTime: null,
         breakStartTime: null
     };
@@ -37,12 +38,19 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function computeLiveWorkMinutes() {
         let mins = Number(latestSelf.workMinutes) || 0;
+        const sessionBreak = Number(latestSelf.currentSessionBreakMinutes) || 0;
         if (latestSelf.status === 'WORKING' && latestSelf.clockInTime) {
             const start = new Date(latestSelf.clockInTime);
             if (!Number.isNaN(start.getTime())) {
                 const elapsed = Math.max(0, Math.floor((Date.now() - start.getTime()) / 60000));
-                const brk = Number(latestSelf.totalBreakMinutes) || 0;
-                mins = Math.max(mins, elapsed - brk);
+                mins += Math.max(0, elapsed - sessionBreak);
+            }
+        } else if (latestSelf.status === 'BREAKING' && latestSelf.clockInTime && latestSelf.breakStartTime) {
+            const start = new Date(latestSelf.clockInTime);
+            const brkStart = new Date(latestSelf.breakStartTime);
+            if (!Number.isNaN(start.getTime()) && !Number.isNaN(brkStart.getTime())) {
+                const workedUntilBreak = Math.max(0, Math.floor((brkStart.getTime() - start.getTime()) / 60000));
+                mins += Math.max(0, workedUntilBreak - sessionBreak);
             }
         }
         return mins;
@@ -54,7 +62,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const brkStart = new Date(latestSelf.breakStartTime);
             if (!Number.isNaN(brkStart.getTime())) {
                 const elapsedBreak = Math.max(0, Math.floor((Date.now() - brkStart.getTime()) / 60000));
-                mins = Math.max(mins, elapsedBreak);
+                mins += elapsedBreak;
             }
         }
         return mins;

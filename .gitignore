@@ -31,3 +31,11 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Compiled class files ###
+*.class
+src/main/java/com/example/app/controller/AttendanceApiController.class
+src/main/java/com/example/app/controller/ViewController.class
+src/main/java/com/example/app/mapper/AttendanceMapper.class
+src/main/java/com/example/app/mapper/TeamMapper.class
+src/main/java/com/example/app/mapper/UserMapper.class

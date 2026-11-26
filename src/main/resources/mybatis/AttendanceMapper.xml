@@ -54,6 +54,7 @@
 		SET
 		clock_out_time =
 		#{clockOutTime},
+		break_start_time = #{breakStartTime},
 		total_break_minutes = #{totalBreakMinutes},
 		work_minutes = #{workMinutes},
 		status = #{status}

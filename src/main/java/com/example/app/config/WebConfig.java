@@ -16,7 +16,7 @@ public class WebConfig implements WebMvcConfigurer {
 	@Override
 	public void addInterceptors(InterceptorRegistry registry) {
 		registry.addInterceptor(loginCheckInterceptor)
-				.addPathPatterns("/dashboard", "/history", "/api/attendance/**") // 保護するパス
-				.excludePathPatterns("/login", "/css/**", "/js/**"); // 除外するパス
+				.addPathPatterns("/**") // 保護するパス
+				.excludePathPatterns("/", "/login", "/logout", "/css/**", "/js/**", "/error"); // 除外するパス
 	}
 }

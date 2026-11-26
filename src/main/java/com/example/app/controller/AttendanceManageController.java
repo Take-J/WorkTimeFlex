@@ -63,9 +63,7 @@ public class AttendanceManageController {
 			return "redirect:/history";
 		}
 
-		YearMonth targetYM = (yearMonthStr != null && !yearMonthStr.isEmpty())
-				? YearMonth.parse(yearMonthStr)
-				: YearMonth.now();
+		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
 
 		List<User> users = userMapper.findAll();
 		List<DailyAttendanceSummary> dailySummaries;
@@ -89,11 +87,6 @@ public class AttendanceManageController {
 		List<AttendanceCorrectionRequest> reviewedRequests = canEdit
 				? correctionService.getReviewedRequests()
 				: Collections.emptyList();
-		if (canEdit) {
-			correctionService.getReviewedRequests();
-		} else {
-			Collections.emptyList();
-		}
 
 		model.addAttribute("dailySummaries", dailySummaries);
 		model.addAttribute("targetYM", targetYM.toString());
@@ -105,7 +98,6 @@ public class AttendanceManageController {
 		model.addAttribute("canEdit", canEdit);
 		model.addAttribute("roleLevel", roleLevel);
 		model.addAttribute("totalHours", totalWorkMinutes / 60.0);
-		model.addAttribute("pendingRequests", pendingRequests);
 		model.addAttribute("pendingRequests", pendingRequests);
 		model.addAttribute("reviewedRequests", reviewedRequests);
 		return "attendance-manage";
@@ -204,9 +196,7 @@ public class AttendanceManageController {
 			return;
 		}
 
-		YearMonth targetYM = (yearMonthStr != null && !yearMonthStr.isEmpty())
-				? YearMonth.parse(yearMonthStr)
-				: YearMonth.now();
+		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
 
 		List<DailyAttendanceSummary> dailySummaries;
 		boolean isAllUsersView = false;

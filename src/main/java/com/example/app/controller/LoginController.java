@@ -20,6 +20,14 @@ public class LoginController {
 	@Autowired
 	private AuthService authService;
 
+	@GetMapping("/")
+	public String rootRedirect(HttpSession session) {
+		if (session.getAttribute("loginUser") != null) {
+			return "redirect:/dashboard";
+		}
+		return "redirect:/login";
+	}
+
 	@GetMapping("/login")
 	public String loginPage() {
 		return "login";

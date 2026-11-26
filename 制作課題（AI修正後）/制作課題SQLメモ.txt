@@ -1,0 +1,162 @@
+CREATE DATABASE work_time_flex;
+
+
+CREATE TABLE roles (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    role_name VARCHAR(50) NOT NULL UNIQUE,      -- 例: 'GENERAL_1', 'LEADER', 'MANAGER', 'SYSTEM_ADMIN'
+    role_level INT NOT NULL UNIQUE,             -- 1〜10の数値（大きいほど上位権限）
+    description VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 2. グループマスタ（チーム管理・フレックスルール設定用）
+-- 2. チーム（グループ）マスタ
+CREATE TABLE teams (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    team_name VARCHAR(50) NOT NULL,
+    has_core_time BOOLEAN DEFAULT FALSE,
+    core_start_time TIME DEFAULT NULL,
+    core_end_time TIME DEFAULT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 3. ユーザーマスタ
+CREATE TABLE users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_code VARCHAR(20) NOT NULL UNIQUE,  -- 社員番号
+    username VARCHAR(50) NOT NULL,
+    email VARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(255) NOT NULL,
+    role_id INT NOT NULL,
+    team_id INT,                                -- group_id から team_id に変更するとスッキリします
+    is_active BOOLEAN DEFAULT TRUE,             -- 退職者等の論理削除用
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (role_id) REFERENCES roles(id),
+    FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE SET NULL
+);
+
+-- 4. 日別勤怠テーブル
+CREATE TABLE attendances (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    work_date DATE NOT NULL,                    -- 勤務日
+    clock_in_time DATETIME,                     -- 出勤打刻時刻
+    clock_out_time DATETIME,                    -- 退勤打刻時刻（NULLなら未退勤）
+    total_break_minutes INT DEFAULT 0,          -- その日の合計休憩時間（分）
+    work_minutes INT DEFAULT 0,                 -- その日の実労働時間（分）
+    status ENUM('BEFORE_WORK', 'WORKING', 'BREAKING', 'LEFT') NOT NULL DEFAULT 'BEFORE_WORK',
+    note VARCHAR(255),                          -- 管理者修正時の備考など
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_user_work_date (user_id, work_date)
+);
+
+-- 休憩開始時刻を保持するカラムを追加（すでに存在する場合はエラーになるので必要に応じてスキップ）
+ALTER TABLE attendances ADD COLUMN break_start_time DATETIME NULL;
+
+-- 5. 休憩ログテーブル（1日何度でも休憩可能）
+CREATE TABLE break_logs (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    attendance_id INT NOT NULL,
+    break_start DATETIME NOT NULL,              -- 休憩開始時刻
+    break_end DATETIME,                         -- 休憩終了時刻（休憩中はNULL）
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (attendance_id) REFERENCES attendances(id) ON DELETE CASCADE
+);
+
+-- 6. 打刻修正申請テーブル（打刻失念・承認フロー用）
+CREATE TABLE correction_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,                       -- 申請者ID
+    target_date DATE NOT NULL,                  -- 修正対象日
+    proposed_clock_in DATETIME NOT NULL,        -- 修正希望の出勤時刻
+    proposed_clock_out DATETIME NOT NULL,       -- 修正希望の退勤時刻
+    proposed_break_minutes INT DEFAULT 0,       -- 修正希望の休憩合計（分）
+    reason TEXT NOT NULL,                       -- 申請理由
+    status ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
+    approver_id INT,                            -- 承認・却下を行った上位者のID
+    approved_at DATETIME,                       -- 承認・却下日時
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    FOREIGN KEY (approver_id) REFERENCES users(id) ON DELETE SET NULL
+);
+
+-- 7. 月次集計テーブル（月次清算・CSV出力用）
+CREATE TABLE monthly_summaries (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    target_month VARCHAR(7) NOT NULL,           -- 対象年月（例: '2026-11'）
+    prescribed_minutes INT NOT NULL,            -- 月の所定労働時間（分）
+    actual_minutes INT NOT NULL,                -- 月の総実労働時間（分）
+    overtime_minutes INT DEFAULT 0,             -- 月間残業時間（超過分・分）
+    shortage_minutes INT DEFAULT 0,             -- 不足時間（マイナス分・分）
+    is_confirmed BOOLEAN DEFAULT FALSE,         -- 管理者による月次確定フラグ
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    UNIQUE KEY uk_user_target_month (user_id, target_month)
+);
+
+
+
+-- 1. ロール（権限）マスタデータの登録（role_levelを追加）
+INSERT INTO roles (id, role_name, role_level) VALUES 
+(1, 'ADMIN', 10),
+(2, 'GENERAL', 1);
+
+-- 2. チームマスタデータの登録
+INSERT INTO teams (id, team_name, has_core_time, core_start_time, core_end_time) VALUES 
+(1, '開発部', TRUE, '10:00:00', '15:00:00'),
+(2, '営業部', FALSE, NULL, NULL);
+
+-- 3. テストユーザーの登録 (id=1 が作成されます)
+-- パスワード 'password123' を正しくハッシュ化した値でINSERTする
+INSERT INTO users (employee_code, username, email, password, role_id, is_active)
+VALUES (
+    'EMP001',
+    'たけさん',
+    'take@example.com',
+    '$2b$10$zF817FNJXjXRTAFI9IHcU.wUAbTNaQp3gnuLWE2.e2cM4GKNr5IyK',
+    1,
+    TRUE
+);
+
+INSERT INTO users (id, employee_code, username, email, password, role_id, team_id, is_active, created_at, updated_at) VALUES
+(102, 'EMP002', '鈴木 課長', 'kacho@example.com', '$2b$10$zF817FNJXjXRTAFI9IHcU.wUAbTNaQp3gnuLWE2.e2cM4GKNr5IyK', 3, 1, TRUE, NOW(), NOW()),
+(103, 'EMP003', '高橋 部長', 'bucho@example.com', '$2b$10$zF817FNJXjXRTAFI9IHcU.wUAbTNaQp3gnuLWE2.e2cM4GKNr5IyK', 4, 1, TRUE, NOW(), NOW()),
+(104, 'EMP004', '田中 一般', 'tanaka@example.com', '$2b$10$zF817FNJXjXRTAFI9IHcU.wUAbTNaQp3gnuLWE2.e2cM4GKNr5IyK', 1, 1, TRUE, NOW(), NOW()),
+(105, 'EMP005', '伊藤 一般', 'ito@example.com', '$2b$10$zF817FNJXjXRTAFI9IHcU.wUAbTNaQp3gnuLWE2.e2cM4GKNr5IyK', 1, 1, TRUE, NOW(), NOW())
+ON DUPLICATE KEY UPDATE
+  employee_code = VALUES(employee_code),
+  username = VALUES(username),
+  role_id = VALUES(role_id),
+  is_active = VALUES(is_active),
+  updated_at = NOW();
+
+
+-- 4.ロール（仮）の登録
+-- 必要に応じて実行（すでにレコードがある場合は重複IDに注意）
+INSERT INTO roles (id, role_name, role_level, description) VALUES
+(1, 'STAFF', 2, '一般社員'),
+(2, 'ACCOUNTING', 5, '経理（全社閲覧・CSV出力OK／修正NG）'),
+(3, 'SECTION_CHIEF', 6, '係長・課長（勤怠修正OK）'),
+(4, 'DIRECTOR', 8, '部長・役員（全社閲覧・CSV出力・修正OK）'),
+(5, 'ADMIN', 10, 'システム管理者')
+ON DUPLICATE KEY UPDATE
+  role_name = VALUES(role_name),
+  role_level = VALUES(role_level),
+  description = VALUES(description);
+
+
+SELECT id, email, password, is_active FROM users;
+
+-- 既存のデータを削除して綺麗な状態にする
+DELETE FROM users WHERE email = 'take@example.com';
+
+-- 本日のデータを一旦クリアしてテストし直す場合
+DELETE FROM attendances WHERE id = 3, work_date = CURDATE();
+

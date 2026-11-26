@@ -53,16 +53,14 @@ public class AttendanceHistoryController {
 				|| attendanceService.canViewAllAttendances(roleLevel)
 				|| attendanceService.canEditAttendance(roleLevel);
 
-		YearMonth targetYM = (yearMonthStr != null && !yearMonthStr.isEmpty())
-				? YearMonth.parse(yearMonthStr)
-				: YearMonth.now();
+		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
 
 		List<DailyAttendanceSummary> dailySummaries = attendanceService.getDailySummaries(loginUser.getId(), targetYM);
 
 		int totalWorkMinutes = dailySummaries.stream()
 				.mapToInt(DailyAttendanceSummary::getWorkMinutes)
 				.sum();
-		int prescribedMinutes = targetYM.lengthOfMonth() * 8 * 60;
+		int prescribedMinutes = attendanceService.calculatePrescribedMinutes(targetYM);
 		int overtimeMinutes = Math.max(0, totalWorkMinutes - prescribedMinutes);
 		int deficitMinutes = Math.max(0, prescribedMinutes - totalWorkMinutes);
 
@@ -70,6 +68,7 @@ public class AttendanceHistoryController {
 
 		model.addAttribute("dailySummaries", dailySummaries);
 		model.addAttribute("targetYM", targetYM.toString());
+		model.addAttribute("prescribedHours", prescribedMinutes / 60.0);
 		model.addAttribute("totalHours", totalWorkMinutes / 60.0);
 		model.addAttribute("overtimeHours", overtimeMinutes / 60.0);
 		model.addAttribute("deficitHours", deficitMinutes / 60.0);
@@ -112,7 +111,8 @@ public class AttendanceHistoryController {
 		}
 
 		if (yearMonthStr != null && !yearMonthStr.isBlank()) {
-			return "redirect:/history?yearMonth=" + yearMonthStr;
+			YearMonth redirectYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
+			return "redirect:/history?yearMonth=" + redirectYM;
 		}
 		return "redirect:/history";
 	}
@@ -129,9 +129,7 @@ public class AttendanceHistoryController {
 			return;
 		}
 
-		YearMonth targetYM = (yearMonthStr != null && !yearMonthStr.isEmpty())
-				? YearMonth.parse(yearMonthStr)
-				: YearMonth.now();
+		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
 
 		List<DailyAttendanceSummary> dailySummaries = attendanceService.getDailySummaries(loginUser.getId(), targetYM);
 
