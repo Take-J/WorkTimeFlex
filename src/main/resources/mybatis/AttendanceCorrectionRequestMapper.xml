@@ -86,6 +86,46 @@
 		ORDER BY r.created_at DESC, r.id DESC
 	</select>
 
+	<select id="findByUserIdWithLimit"
+		resultType="com.example.app.model.AttendanceCorrectionRequest">
+		SELECT
+		r.id,
+		r.user_id AS userId,
+		u.employee_code AS
+		employeeCode,
+		u.username AS username,
+		r.work_date AS workDate,
+		r.requested_clock_in AS
+		requestedClockIn,
+		r.requested_clock_out AS
+		requestedClockOut,
+		r.requested_break_minutes AS requestedBreakMinutes,
+		r.requested_status
+		AS requestedStatus,
+		r.reason,
+		r.status,
+		r.reviewed_by
+		AS reviewedBy,
+		rev.username AS reviewerName,
+		r.reviewed_at AS
+		reviewedAt,
+		r.created_at
+		AS createdAt,
+		r.updated_at AS updatedAt
+		FROM
+		attendance_correction_requests r
+		LEFT JOIN users u ON
+		r.user_id = u.id
+		LEFT JOIN users rev ON r.reviewed_by = rev.id
+		WHERE
+		r.user_id =
+		#{userId}
+		ORDER BY r.created_at DESC, r.id DESC
+		<if test="limit != null">
+			LIMIT #{limit}
+		</if>
+	</select>
+
 	<select id="findPendingWithUserInfo"
 		resultType="com.example.app.model.AttendanceCorrectionRequest">
 		SELECT
@@ -171,37 +211,49 @@
 		u.employee_code AS employeeCode,
 		u.username AS username,
 		r.work_date AS workDate,
-		r.requested_clock_in AS requestedClockIn,
-		r.requested_clock_out AS requestedClockOut,
+		r.requested_clock_in AS
+		requestedClockIn,
+		r.requested_clock_out AS
+		requestedClockOut,
 		r.requested_break_minutes AS requestedBreakMinutes,
-		r.requested_status AS requestedStatus,
+		r.requested_status
+		AS requestedStatus,
 		r.reason,
 		r.status,
 		r.reviewed_by AS reviewedBy,
 		rev.username AS reviewerName,
 		r.reviewed_at AS reviewedAt,
-		r.created_at AS createdAt,
+		r.created_at
+		AS createdAt,
 		r.updated_at AS updatedAt
-		FROM attendance_correction_requests r
+		FROM
+		attendance_correction_requests r
 		LEFT JOIN users u ON
 		r.user_id = u.id
 		LEFT JOIN users rev ON r.reviewed_by = rev.id
 		WHERE
-		r.status IN ('APPROVED', 'REJECTED')
+		r.status IN
+		('APPROVED', 'REJECTED')
 		ORDER BY r.reviewed_at DESC, r.id
 		DESC
+		<if test="limit != null">
+			LIMIT #{limit}
+		</if>
 	</select>
 
 	<update id="rejectOtherPendingByUserAndDate">
 		UPDATE attendance_correction_requests
 		SET
-		status = 'REJECTED',
+		status =
+		'REJECTED',
 		reviewed_by = #{reviewedBy},
 		reviewed_at = NOW(),
-		updated_at = NOW()
+		updated_at
+		= NOW()
 		WHERE user_id = #{userId}
 		AND work_date = #{workDate}
-		AND id != #{excludeId}
+		AND id !=
+		#{excludeId}
 		AND status = 'PENDING'
 	</update>
 </mapper>

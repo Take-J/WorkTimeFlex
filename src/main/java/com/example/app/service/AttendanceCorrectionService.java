@@ -80,7 +80,11 @@ public class AttendanceCorrectionService {
 	}
 
 	public List<AttendanceCorrectionRequest> getMyRequests(Long userId) {
-		return requestMapper.findByUserId(userId);
+		return getMyRequests(userId, null);
+	}
+
+	public List<AttendanceCorrectionRequest> getMyRequests(Long userId, Integer limit) {
+		return requestMapper.findByUserIdWithLimit(userId, limit);
 	}
 
 	public List<AttendanceCorrectionRequest> getPendingRequests() {
@@ -88,7 +92,11 @@ public class AttendanceCorrectionService {
 	}
 
 	public List<AttendanceCorrectionRequest> getReviewedRequests() {
-		return requestMapper.findReviewedWithUserInfo();
+		return getReviewedRequests(null);
+	}
+
+	public List<AttendanceCorrectionRequest> getReviewedRequests(Integer limit) {
+		return requestMapper.findReviewedWithUserInfo(limit);
 	}
 
 	@Transactional

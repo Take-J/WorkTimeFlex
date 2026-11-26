@@ -29,6 +29,8 @@ import com.example.app.service.AttendanceService;
 @Controller
 public class AttendanceManageController {
 
+	private static final int DEFAULT_REVIEWED_HISTORY_LIMIT = 10;
+
 	private final AttendanceService attendanceService;
 	private final AttendanceCorrectionService correctionService;
 	private final UserMapper userMapper;
@@ -46,6 +48,7 @@ public class AttendanceManageController {
 	public String showManagePage(
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
 			@RequestParam(value = "userId", required = false) Long targetUserId,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			Model model) {
 
@@ -84,6 +87,7 @@ public class AttendanceManageController {
 		List<AttendanceCorrectionRequest> pendingRequests = canEdit
 				? correctionService.getPendingRequests()
 				: Collections.emptyList();
+
 		List<AttendanceCorrectionRequest> reviewedRequests = canEdit
 				? correctionService.getReviewedRequests()
 				: Collections.emptyList();
@@ -100,6 +104,8 @@ public class AttendanceManageController {
 		model.addAttribute("totalHours", totalWorkMinutes / 60.0);
 		model.addAttribute("pendingRequests", pendingRequests);
 		model.addAttribute("reviewedRequests", reviewedRequests);
+		model.addAttribute("showAll", showAll);
+		model.addAttribute("defaultHistoryLimit", DEFAULT_REVIEWED_HISTORY_LIMIT);
 		return "attendance-manage";
 	}
 
@@ -108,6 +114,7 @@ public class AttendanceManageController {
 			@PathVariable("id") Long requestId,
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
 			@RequestParam(value = "filterUserId", required = false) Long filterUserId,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			RedirectAttributes redirectAttributes) {
 
@@ -119,7 +126,7 @@ public class AttendanceManageController {
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
 		if (!attendanceService.canEditAttendance(roleLevel)) {
 			redirectAttributes.addFlashAttribute("errorMessage", "修正申請を承認する権限がありません（レベル6以上が必要）。");
-			return buildManageRedirectUrl(yearMonthStr, filterUserId);
+			return buildManageRedirectUrl(yearMonthStr, filterUserId, showAll);
 		}
 
 		try {
@@ -129,7 +136,7 @@ public class AttendanceManageController {
 			redirectAttributes.addFlashAttribute("errorMessage", "承認に失敗しました: " + e.getMessage());
 		}
 
-		return buildManageRedirectUrl(yearMonthStr, filterUserId);
+		return buildManageRedirectUrl(yearMonthStr, filterUserId, showAll);
 	}
 
 	@PostMapping("/attendance/manage/requests/{id}/reject")
@@ -137,6 +144,7 @@ public class AttendanceManageController {
 			@PathVariable("id") Long requestId,
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
 			@RequestParam(value = "filterUserId", required = false) Long filterUserId,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			RedirectAttributes redirectAttributes) {
 
@@ -148,7 +156,7 @@ public class AttendanceManageController {
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
 		if (!attendanceService.canEditAttendance(roleLevel)) {
 			redirectAttributes.addFlashAttribute("errorMessage", "修正申請を却下する権限がありません（レベル6以上が必要）。");
-			return buildManageRedirectUrl(yearMonthStr, filterUserId);
+			return buildManageRedirectUrl(yearMonthStr, filterUserId, showAll);
 		}
 
 		try {
@@ -158,10 +166,10 @@ public class AttendanceManageController {
 			redirectAttributes.addFlashAttribute("errorMessage", "却下に失敗しました: " + e.getMessage());
 		}
 
-		return buildManageRedirectUrl(yearMonthStr, filterUserId);
+		return buildManageRedirectUrl(yearMonthStr, filterUserId, showAll);
 	}
 
-	private String buildManageRedirectUrl(String yearMonthStr, Long filterUserId) {
+	private String buildManageRedirectUrl(String yearMonthStr, Long filterUserId, boolean showAll) {
 		StringBuilder redirectUrl = new StringBuilder("redirect:/attendance/manage");
 		boolean hasParam = false;
 		if (yearMonthStr != null && !yearMonthStr.isBlank()) {
@@ -170,6 +178,10 @@ public class AttendanceManageController {
 		}
 		if (filterUserId != null) {
 			redirectUrl.append(hasParam ? "&" : "?").append("userId=").append(filterUserId);
+			hasParam = true;
+		}
+		if (showAll) {
+			redirectUrl.append(hasParam ? "&" : "?").append("showAll=true");
 		}
 		return redirectUrl.toString();
 	}
@@ -267,6 +279,7 @@ public class AttendanceManageController {
 			@RequestParam(value = "note", required = false) String note,
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
 			@RequestParam(value = "filterUserId", required = false) Long filterUserId,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			RedirectAttributes redirectAttributes) {
 
@@ -297,6 +310,6 @@ public class AttendanceManageController {
 			redirectAttributes.addFlashAttribute("errorMessage", "修正に失敗しました: " + e.getMessage());
 		}
 
-		return buildManageRedirectUrl(yearMonthStr, filterUserId);
+		return buildManageRedirectUrl(yearMonthStr, filterUserId, showAll);
 	}
 }
