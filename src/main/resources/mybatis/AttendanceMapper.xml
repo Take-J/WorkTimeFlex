@@ -28,17 +28,6 @@
 		LIMIT 1
 	</select>
 
-	<!-- 進行中（出勤中・休憩中）の最新セッションを取得（日跨ぎ対応） -->
-	<select id="findLatestActiveByUserId" resultType="com.example.app.model.Attendance">
-		SELECT
-		<include refid="attendanceColumns" />
-		FROM attendances
-		WHERE user_id = #{userId}
-		AND status IN ('WORKING', 'BREAKING')
-		ORDER BY id DESC
-		LIMIT 1
-	</select>
-
 	<!-- 出勤データの新規登録（自動採番されたIDをJava側に返す） -->
 	<insert id="insert" useGeneratedKeys="true" keyProperty="id">
 		INSERT INTO attendances (

@@ -42,23 +42,24 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 出勤打刻処理（1日複数セッション対応：進行中セッションがなければ新規レコードをINSERT）
+	 * 出勤打刻処理（1日複数セッション対応：当日に進行中セッションがなければ新規レコードをINSERT）
 	 */
 	@Transactional
 	public Attendance clockIn(Long userId) {
-		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
-		if (activeOpt.isPresent()) {
-			Attendance active = activeOpt.get();
-			if (active.getStatus() == Attendance.Status.WORKING) {
+		LocalDate today = LocalDate.now();
+		LocalDateTime now = LocalDateTime.now();
+
+		Attendance latest = attendanceMapper.findByUserIdAndWorkDate(userId, today)
+				.orElse(null);
+
+		if (latest != null) {
+			if (latest.getStatus() == Attendance.Status.WORKING) {
 				throw new IllegalStateException("すでに出勤中です。");
 			}
-			if (active.getStatus() == Attendance.Status.BREAKING) {
+			if (latest.getStatus() == Attendance.Status.BREAKING) {
 				throw new IllegalStateException("休憩中です。休憩を終了してから操作してください。");
 			}
 		}
-
-		LocalDate today = LocalDate.now();
-		LocalDateTime now = LocalDateTime.now();
 
 		Attendance newAtt = new Attendance();
 		newAtt.setUserId(userId);
@@ -73,12 +74,18 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 退勤打刻 ＆ 実労働時間の算出処理（日跨ぎの進行中セッションにも対応）
+	 * 退勤打刻 ＆ 実労働時間の算出処理
 	 */
 	@Transactional
 	public Attendance clockOut(Long userId) {
-		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
-				.orElseThrow(() -> new IllegalStateException("現在出勤中ではありません。"));
+		LocalDate today = LocalDate.now();
+		Attendance attendance = attendanceMapper.findByUserIdAndWorkDate(userId, today)
+				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
+
+		if (attendance.getStatus() != Attendance.Status.WORKING
+				&& attendance.getStatus() != Attendance.Status.BREAKING) {
+			throw new IllegalStateException("現在出勤中ではありません。");
+		}
 
 		LocalDateTime now = LocalDateTime.now();
 		if (attendance.getStatus() == Attendance.Status.BREAKING && attendance.getBreakStartTime() != null) {
@@ -101,11 +108,12 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 休憩開始打刻（日跨ぎの進行中セッションにも対応）
+	 * 休憩開始打刻
 	 */
 	@Transactional
 	public Attendance breakIn(Long userId) {
-		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
+		LocalDate today = LocalDate.now();
+		Attendance attendance = attendanceMapper.findTodayByUserId(userId, today)
 				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
 
 		if (attendance.getStatus() != Attendance.Status.WORKING) {
@@ -119,11 +127,12 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 休憩終了打刻（日跨ぎの進行中セッションにも対応）
+	 * 休憩終了打刻
 	 */
 	@Transactional
 	public Attendance breakOut(Long userId) {
-		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
+		LocalDate today = LocalDate.now();
+		Attendance attendance = attendanceMapper.findTodayByUserId(userId, today)
 				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
 
 		if (attendance.getStatus() != Attendance.Status.BREAKING || attendance.getBreakStartTime() == null) {
@@ -170,34 +179,18 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 本日または進行中の最新勤怠ステータスを取得
+	 * 本日の最新勤怠ステータスを取得
 	 */
 	public Optional<Attendance> getTodayAttendance(Long userId) {
-		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
-		if (activeOpt.isPresent()) {
-			return activeOpt;
-		}
 		return attendanceMapper.findTodayByUserId(userId, LocalDate.now());
 	}
 
 	/**
-	 * 本日の全勤怠セッションを取得（1日複数出勤・中抜け対応）
+	 * 本日の全勤怠セッションを取得（1日複数出勤・中抜け対応／当日のみ）
 	 */
 	public List<Attendance> getTodayAttendances(Long userId) {
 		LocalDate today = LocalDate.now();
-		List<Attendance> todayRecords = attendanceMapper.findByUserIdAndWorkDateBetween(userId, today, today);
-		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
-		if (activeOpt.isPresent()) {
-			Attendance active = activeOpt.get();
-			boolean alreadyIncluded = todayRecords.stream()
-					.anyMatch(a -> Objects.equals(a.getId(), active.getId()));
-			if (!alreadyIncluded) {
-				List<Attendance> combined = new ArrayList<>(todayRecords);
-				combined.add(active);
-				return combined;
-			}
-		}
-		return todayRecords;
+		return attendanceMapper.findByUserIdAndWorkDateBetween(userId, today, today);
 	}
 
 	/**

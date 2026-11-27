@@ -16,8 +16,6 @@ public interface AttendanceMapper {
 			@Param("userId") Long userId,
 			@Param("workDate") LocalDate workDate);
 
-	Optional<Attendance> findLatestActiveByUserId(@Param("userId") Long userId);
-
 	void insert(Attendance attendance);
 
 	void update(Attendance attendance);

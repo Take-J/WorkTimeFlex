@@ -47,7 +47,7 @@ public class AttendanceRealtimeApiController {
 		if (!todayRecords.isEmpty()) {
 			Attendance latest = todayRecords.get(todayRecords.size() - 1);
 			int completedWorkMinutes = todayRecords.stream()
-					.filter(a -> !Objects.equals(a.getId(), latest.getId()) || a.getStatus() == Attendance.Status.LEFT)
+					.filter(a -> a.getStatus() == Attendance.Status.LEFT)
 					.mapToInt(Attendance::getWorkMinutes)
 					.sum();
 			int totalBreakMinutes = todayRecords.stream()

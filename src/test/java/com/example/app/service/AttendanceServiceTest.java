@@ -45,32 +45,47 @@ class AttendanceServiceTest {
 	}
 
 	@Test
-	void clockIn_throwsWhenAlreadyWorking() {
+	void clockIn_throwsWhenAlreadyWorkingToday() {
+		LocalDate today = LocalDate.now();
 		Attendance active = new Attendance();
 		active.setStatus(Attendance.Status.WORKING);
-		when(attendanceMapper.findLatestActiveByUserId(1L)).thenReturn(Optional.of(active));
+		when(attendanceMapper.findByUserIdAndWorkDate(1L, today)).thenReturn(Optional.of(active));
 
 		assertThrows(IllegalStateException.class, () -> attendanceService.clockIn(1L));
 	}
 
 	@Test
-	void clockOut_supportsOvernightActiveSession() {
-		Attendance yesterdayActive = new Attendance();
-		yesterdayActive.setId(99L);
-		yesterdayActive.setUserId(1L);
-		yesterdayActive.setWorkDate(LocalDate.now().minusDays(1));
-		yesterdayActive.setClockInTime(LocalDateTime.now().minusHours(9));
-		yesterdayActive.setTotalBreakMinutes(60);
-		yesterdayActive.setStatus(Attendance.Status.WORKING);
+	void clockOut_calculatesWorkMinutesForTodaySession() {
+		LocalDate today = LocalDate.now();
+		Attendance todayActive = new Attendance();
+		todayActive.setId(99L);
+		todayActive.setUserId(1L);
+		todayActive.setWorkDate(today);
+		todayActive.setClockInTime(LocalDateTime.now().minusHours(9));
+		todayActive.setTotalBreakMinutes(60);
+		todayActive.setStatus(Attendance.Status.WORKING);
 
-		when(attendanceMapper.findLatestActiveByUserId(1L)).thenReturn(Optional.of(yesterdayActive));
+		when(attendanceMapper.findByUserIdAndWorkDate(1L, today)).thenReturn(Optional.of(todayActive));
 
 		Attendance result = attendanceService.clockOut(1L);
 
 		assertEquals(Attendance.Status.LEFT, result.getStatus());
 		assertNotNull(result.getClockOutTime());
 		assertTrue(result.getWorkMinutes() >= 479 && result.getWorkMinutes() <= 481);
-		verify(attendanceMapper).update(yesterdayActive);
+		verify(attendanceMapper).update(todayActive);
+	}
+
+	@Test
+	void getTodayAttendances_queriesOnlyToday() {
+		LocalDate today = LocalDate.now();
+		Attendance rec = new Attendance();
+		rec.setWorkDate(today);
+		when(attendanceMapper.findByUserIdAndWorkDateBetween(1L, today, today)).thenReturn(List.of(rec));
+
+		List<Attendance> result = attendanceService.getTodayAttendances(1L);
+
+		assertEquals(1, result.size());
+		verify(attendanceMapper).findByUserIdAndWorkDateBetween(1L, today, today);
 	}
 
 	@Test
