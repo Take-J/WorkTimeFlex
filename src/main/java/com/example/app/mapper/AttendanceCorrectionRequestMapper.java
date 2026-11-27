@@ -18,9 +18,13 @@ public interface AttendanceCorrectionRequestMapper {
 
 	List<AttendanceCorrectionRequest> findByUserId(@Param("userId") Long userId);
 
+	List<AttendanceCorrectionRequest> findByUserIdWithLimit(
+			@Param("userId") Long userId,
+			@Param("limit") Integer limit);
+
 	List<AttendanceCorrectionRequest> findPendingWithUserInfo();
 
-	List<AttendanceCorrectionRequest> findReviewedWithUserInfo();
+	List<AttendanceCorrectionRequest> findReviewedWithUserInfo(@Param("limit") Integer limit);
 
 	int updateReviewStatus(
 			@Param("id") Long id,

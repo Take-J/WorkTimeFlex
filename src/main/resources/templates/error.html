@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+	<meta charset="UTF-8">
+	<title>エラー - フレックス勤怠管理</title>
+	<link rel="stylesheet" th:href="@{/css/style.css}">
+</head>
+
+<body class="login-page">
+	<div class="login-box">
+		<h2>エラーが発生しました</h2>
+		<p class="error-msg" th:text="${errorMessage != null ? errorMessage : '予期しないエラーが発生しました。'}">
+			処理中にエラーが発生しました。
+		</p>
+		<a th:href="@{/dashboard}" class="btn btn-info login-submit">ダッシュボードへ戻る</a>
+	</div>
+</body>
+
+</html>

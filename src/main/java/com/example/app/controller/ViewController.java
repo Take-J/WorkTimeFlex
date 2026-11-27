@@ -21,27 +21,20 @@ public class ViewController {
 		this.attendanceService = attendanceService;
 	}
 
-	// SC-02: ダッシュボード（メイン）
 	@GetMapping("/dashboard")
 	public String dashboardPage(HttpSession session, Model model) {
 		Object obj = session.getAttribute("loginUser");
 		User loginUser = (obj instanceof User user) ? user : null;
-
 		if (loginUser == null) {
 			return "redirect:/login";
 		}
 
-		boolean canManageUsers = loginUser != null && userService.canManageUsers(loginUser);
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
-		boolean canManageAttendance = roleLevel >= 5
-				|| attendanceService.canViewAllAttendances(roleLevel)
-				|| attendanceService.canEditAttendance(roleLevel);
-
 		model.addAttribute("loginUser", loginUser);
-		model.addAttribute("canManageUsers", canManageUsers);
+		model.addAttribute("canManageUsers", userService.canManageUsers(loginUser));
 		model.addAttribute("roleLevel", roleLevel);
-		model.addAttribute("canManageAttendance", canManageAttendance);
+		model.addAttribute("canManageAttendance", attendanceService.canManageAttendance(roleLevel));
 
-		return "dashboard"; // dashboard.html を返す
+		return "dashboard";
 	}
 }

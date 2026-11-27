@@ -27,6 +27,7 @@
 	<div class="card">
 		<h2>新規ユーザー追加</h2>
 		<form th:action="@{/users/register}" th:object="${newUser}" method="post">
+			<input type="hidden" name="_csrf" th:value="${csrfToken}">
 			<div class="form-grid">
 				<div>
 					<label for="employeeCode">社員コード *</label>
@@ -41,8 +42,8 @@
 					<input id="email" type="email" th:field="*{email}" maxlength="100" required>
 				</div>
 				<div>
-					<label for="rawPassword">パスワード *</label>
-					<input id="rawPassword" type="password" name="rawPassword" required>
+					<label for="rawPassword">パスワード（8文字以上） *</label>
+					<input id="rawPassword" type="password" name="rawPassword" minlength="8" maxlength="72" required>
 				</div>
 				<div>
 					<label for="roleId">権限ロール *</label>
@@ -53,8 +54,11 @@
 					</select>
 				</div>
 				<div>
-					<label for="teamId">チームID（任意）</label>
-					<input id="teamId" type="number" th:field="*{teamId}">
+					<label for="teamId">チーム（任意）</label>
+					<select id="teamId" th:field="*{teamId}">
+						<option value="">未所属</option>
+						<option th:each="t : ${teams}" th:value="${t.id}" th:text="${t.teamName}"></option>
+					</select>
 				</div>
 			</div>
 			<button type="submit" class="btn-primary">ユーザーを追加登録</button>
@@ -71,8 +75,8 @@
 					<th>社員コード</th>
 					<th>氏名</th>
 					<th>メールアドレス</th>
-					<th>ロールID</th>
-					<th>チームID</th>
+					<th>ロール</th>
+					<th>チーム</th>
 					<th>状態</th>
 					<th>操作</th>
 				</tr>
@@ -83,18 +87,26 @@
 					<td th:text="${u.employeeCode}">EMP001</td>
 					<td th:text="${u.username}">山田太郎</td>
 					<td th:text="${u.email}">yamada@example.com</td>
-					<td th:text="${u.roleId}">1</td>
-					<td th:text="${u.teamId != null ? u.teamId : '-'}">-</td>
+					<td th:text="${roleNameMap[u.roleId] != null ? roleNameMap[u.roleId] : u.roleId}">STAFF</td>
+					<td th:text="${u.teamId != null && teamNameMap[u.teamId] != null ? teamNameMap[u.teamId] : '-'}">-</td>
 					<td>
 						<span th:if="${u.isActive}" class="badge-active">有効</span>
 						<span th:unless="${u.isActive}" class="badge-inactive">無効</span>
 					</td>
 					<td>
-						<form th:action="@{/users/{id}/deactivate(id=${u.id})}" method="post" class="inline-form"
-							onsubmit="return confirm('このユーザーを無効化しますか？');">
+						<form th:if="${u.isActive}" th:action="@{/users/{id}/deactivate(id=${u.id})}" method="post"
+							class="inline-form" onsubmit="return confirm('このユーザーを無効化しますか？');">
+							<input type="hidden" name="_csrf" th:value="${csrfToken}">
 							<button type="submit" class="btn-danger"
-								th:disabled="${!u.isActive or u.id == loginUser.id}">
+								th:disabled="${u.id == loginUser.id}">
 								無効化
+							</button>
+						</form>
+						<form th:unless="${u.isActive}" th:action="@{/users/{id}/activate(id=${u.id})}" method="post"
+							class="inline-form" onsubmit="return confirm('このユーザーを再有効化しますか？');">
+							<input type="hidden" name="_csrf" th:value="${csrfToken}">
+							<button type="submit" class="btn-success">
+								有効化
 							</button>
 						</form>
 					</td>

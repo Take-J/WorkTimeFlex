@@ -4,9 +4,11 @@ import java.time.DayOfWeek;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,26 +42,24 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 出勤打刻処理（1日複数セッション対応：退勤済みなら新規レコードをINSERT）
+	 * 出勤打刻処理（1日複数セッション対応：進行中セッションがなければ新規レコードをINSERT）
 	 */
 	@Transactional
 	public Attendance clockIn(Long userId) {
-		LocalDate today = LocalDate.now();
-		LocalDateTime now = LocalDateTime.now();
-
-		Attendance latest = attendanceMapper.findByUserIdAndWorkDate(userId, today)
-				.orElse(null);
-
-		if (latest != null) {
-			if (latest.getStatus() == Attendance.Status.WORKING) {
+		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
+		if (activeOpt.isPresent()) {
+			Attendance active = activeOpt.get();
+			if (active.getStatus() == Attendance.Status.WORKING) {
 				throw new IllegalStateException("すでに出勤中です。");
 			}
-			if (latest.getStatus() == Attendance.Status.BREAKING) {
+			if (active.getStatus() == Attendance.Status.BREAKING) {
 				throw new IllegalStateException("休憩中です。休憩を終了してから操作してください。");
 			}
 		}
 
-		// 新規レコードとして作成（latest が null でも LEFT でも新規INSERT）
+		LocalDate today = LocalDate.now();
+		LocalDateTime now = LocalDateTime.now();
+
 		Attendance newAtt = new Attendance();
 		newAtt.setUserId(userId);
 		newAtt.setWorkDate(today);
@@ -73,18 +73,12 @@ public class AttendanceService {
 	}
 
 	/**
-	 * 退勤打刻 ＆ 実労働時間の算出処理
+	 * 退勤打刻 ＆ 実労働時間の算出処理（日跨ぎの進行中セッションにも対応）
 	 */
 	@Transactional
 	public Attendance clockOut(Long userId) {
-		LocalDate today = LocalDate.now();
-		Attendance attendance = attendanceMapper.findByUserIdAndWorkDate(userId, today)
-				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
-
-		if (attendance.getStatus() != Attendance.Status.WORKING
-				&& attendance.getStatus() != Attendance.Status.BREAKING) {
-			throw new IllegalStateException("現在出勤中ではありません。");
-		}
+		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
+				.orElseThrow(() -> new IllegalStateException("現在出勤中ではありません。"));
 
 		LocalDateTime now = LocalDateTime.now();
 		if (attendance.getStatus() == Attendance.Status.BREAKING && attendance.getBreakStartTime() != null) {
@@ -96,22 +90,22 @@ public class AttendanceService {
 		attendance.setClockOutTime(now);
 		attendance.setStatus(Attendance.Status.LEFT);
 
-		// 実労働時間（分）の計算： (退勤時刻 - 出勤時刻) - 休憩合計時間
 		long totalMinutes = attendance.getClockInTime() != null
-				? Duration.between(attendance.getClockInTime(), now).toMinutes()
+				? Math.max(0, Duration.between(attendance.getClockInTime(), now).toMinutes())
 				: 0;
 		long netWorkMinutes = totalMinutes - attendance.getTotalBreakMinutes();
-
 		attendance.setWorkMinutes((int) Math.max(0, netWorkMinutes));
 
 		attendanceMapper.update(attendance);
 		return attendance;
 	}
 
+	/**
+	 * 休憩開始打刻（日跨ぎの進行中セッションにも対応）
+	 */
 	@Transactional
 	public Attendance breakIn(Long userId) {
-		LocalDate today = LocalDate.now();
-		Attendance attendance = attendanceMapper.findTodayByUserId(userId, today)
+		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
 				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
 
 		if (attendance.getStatus() != Attendance.Status.WORKING) {
@@ -124,23 +118,24 @@ public class AttendanceService {
 		return attendance;
 	}
 
+	/**
+	 * 休憩終了打刻（日跨ぎの進行中セッションにも対応）
+	 */
 	@Transactional
 	public Attendance breakOut(Long userId) {
-		LocalDate today = LocalDate.now();
-		Attendance attendance = attendanceMapper.findTodayByUserId(userId, today)
+		Attendance attendance = attendanceMapper.findLatestActiveByUserId(userId)
 				.orElseThrow(() -> new IllegalStateException("本日の出勤データが見つかりません。"));
 
 		if (attendance.getStatus() != Attendance.Status.BREAKING || attendance.getBreakStartTime() == null) {
 			throw new IllegalStateException("現在休憩中ではありません。");
 		}
 
-		// 休憩時間の計算（現在時刻 - 休憩開始時刻）
 		long breakMinutes = Math.max(0, Duration.between(attendance.getBreakStartTime(), LocalDateTime.now()).toMinutes());
 		int totalBreak = attendance.getTotalBreakMinutes() + (int) breakMinutes;
 
 		attendance.setTotalBreakMinutes(totalBreak);
-		attendance.setBreakStartTime(null); // 休憩が終わったのでリセット
-		attendance.setStatus(Attendance.Status.WORKING); // 休憩終了時は WORKING に戻す！
+		attendance.setBreakStartTime(null);
+		attendance.setStatus(Attendance.Status.WORKING);
 
 		attendanceMapper.updateBreakOut(attendance);
 		return attendance;
@@ -174,9 +169,15 @@ public class AttendanceService {
 		}
 	}
 
+	/**
+	 * 本日または進行中の最新勤怠ステータスを取得
+	 */
 	public Optional<Attendance> getTodayAttendance(Long userId) {
-		LocalDate today = LocalDate.now();
-		return attendanceMapper.findTodayByUserId(userId, today);
+		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
+		if (activeOpt.isPresent()) {
+			return activeOpt;
+		}
+		return attendanceMapper.findTodayByUserId(userId, LocalDate.now());
 	}
 
 	/**
@@ -184,12 +185,36 @@ public class AttendanceService {
 	 */
 	public List<Attendance> getTodayAttendances(Long userId) {
 		LocalDate today = LocalDate.now();
-		return attendanceMapper.findByUserIdAndWorkDateBetween(userId, today, today);
+		List<Attendance> todayRecords = attendanceMapper.findByUserIdAndWorkDateBetween(userId, today, today);
+		Optional<Attendance> activeOpt = attendanceMapper.findLatestActiveByUserId(userId);
+		if (activeOpt.isPresent()) {
+			Attendance active = activeOpt.get();
+			boolean alreadyIncluded = todayRecords.stream()
+					.anyMatch(a -> Objects.equals(a.getId(), active.getId()));
+			if (!alreadyIncluded) {
+				List<Attendance> combined = new ArrayList<>(todayRecords);
+				combined.add(active);
+				return combined;
+			}
+		}
+		return todayRecords;
 	}
 
 	/**
-	 * 指定年月の勤怠一覧を取得
+	 * 指定日の全ユーザー最新ステータスをマップで取得（リアルタイム状況 API 用）
 	 */
+	public Map<Long, String> getTodayStatusByUserId(LocalDate date) {
+		List<Attendance> records = attendanceMapper.findByWorkDate(date);
+		Map<Long, String> statusMap = new HashMap<>();
+		for (Attendance a : records) {
+			if (a.getUserId() != null) {
+				String st = (a.getStatus() != null) ? a.getStatus().name() : Attendance.Status.BEFORE_WORK.name();
+				statusMap.put(a.getUserId(), st);
+			}
+		}
+		return statusMap;
+	}
+
 	public List<Attendance> getMonthlyAttendances(Long userId, YearMonth yearMonth) {
 		LocalDate startDate = yearMonth.atDay(1);
 		LocalDate endDate = yearMonth.atEndOfMonth();
@@ -199,7 +224,6 @@ public class AttendanceService {
 	public List<DailyAttendanceSummary> getDailySummaries(Long userId, YearMonth targetYM) {
 		List<Attendance> rawList = getMonthlyAttendances(userId, targetYM);
 
-		// workDate 昇順で保持するために TreeMap を使う
 		Map<LocalDate, List<Attendance>> groupedByDate = rawList.stream()
 				.collect(Collectors.groupingBy(
 						Attendance::getWorkDate,
@@ -207,46 +231,9 @@ public class AttendanceService {
 						Collectors.toList()));
 
 		List<DailyAttendanceSummary> summaries = new ArrayList<>();
-
 		for (Map.Entry<LocalDate, List<Attendance>> entry : groupedByDate.entrySet()) {
-			List<Attendance> dayRecords = entry.getValue();
-			DailyAttendanceSummary summary = new DailyAttendanceSummary();
-			summary.setWorkDate(entry.getKey());
-
-			// 一番早い出勤時刻
-			LocalDateTime earliestIn = dayRecords.stream()
-					.map(Attendance::getClockInTime)
-					.filter(Objects::nonNull)
-					.min(LocalDateTime::compareTo)
-					.orElse(null);
-
-			// 一番遅い退勤時刻
-			LocalDateTime latestOut = dayRecords.stream()
-					.map(Attendance::getClockOutTime)
-					.filter(Objects::nonNull)
-					.max(LocalDateTime::compareTo)
-					.orElse(null);
-
-			// 休憩合計・実労働合計（分）
-			int breakSum = dayRecords.stream()
-					.mapToInt(Attendance::getTotalBreakMinutes)
-					.sum();
-			int workSum = dayRecords.stream()
-					.mapToInt(Attendance::getWorkMinutes)
-					.sum();
-
-			// その日の最終レコードのステータスを採用
-			Attendance lastRecord = dayRecords.get(dayRecords.size() - 1);
-
-			summary.setClockInTime(earliestIn);
-			summary.setClockOutTime(latestOut);
-			summary.setTotalBreakMinutes(breakSum);
-			summary.setWorkMinutes(workSum);
-			summary.setStatus(lastRecord.getStatus());
-
-			summaries.add(summary);
+			summaries.add(aggregateDayRecords(entry.getKey(), null, entry.getValue()));
 		}
-
 		return summaries;
 	}
 
@@ -257,14 +244,20 @@ public class AttendanceService {
 		return roleMapper.findRoleLevelById(user.getRoleId()).orElse(0);
 	}
 
-	// 全社勤怠の閲覧・CSV出力が可能か（経理=5, 8以上）
 	public boolean canViewAllAttendances(int roleLevel) {
 		return roleLevel == 5 || roleLevel >= 8;
 	}
 
-	// 勤怠の編集・修正が可能か（6以上。経理=5は不可）
 	public boolean canEditAttendance(int roleLevel) {
 		return roleLevel >= 6;
+	}
+
+	public boolean canExportCsv(int roleLevel) {
+		return roleLevel >= 6;
+	}
+
+	public boolean canManageAttendance(int roleLevel) {
+		return canViewAllAttendances(roleLevel) || canEditAttendance(roleLevel);
 	}
 
 	public List<Attendance> getAllMonthlyAttendances(YearMonth yearMonth) {
@@ -279,7 +272,6 @@ public class AttendanceService {
 		Map<Long, User> userMap = userMapper.findAll().stream()
 				.collect(Collectors.toMap(User::getId, u -> u));
 
-		// 日付昇順 → ユーザーID昇順でまとめるためのキー
 		record UserDateKey(LocalDate workDate, Long userId) implements Comparable<UserDateKey> {
 			@Override
 			public int compareTo(UserDateKey other) {
@@ -298,49 +290,57 @@ public class AttendanceService {
 						Collectors.toList()));
 
 		List<DailyAttendanceSummary> summaries = new ArrayList<>();
-
 		for (Map.Entry<UserDateKey, List<Attendance>> entry : grouped.entrySet()) {
 			UserDateKey key = entry.getKey();
-			List<Attendance> dayRecords = entry.getValue();
 			User user = userMap.get(key.userId());
-
-			DailyAttendanceSummary summary = new DailyAttendanceSummary();
+			DailyAttendanceSummary summary = aggregateDayRecords(key.workDate(), user, entry.getValue());
 			summary.setUserId(key.userId());
-			summary.setEmployeeCode(user != null ? user.getEmployeeCode() : "");
-			summary.setUsername(user != null ? user.getUsername() : "不明");
-			summary.setWorkDate(key.workDate());
-
-			LocalDateTime earliestIn = dayRecords.stream()
-					.map(Attendance::getClockInTime)
-					.filter(Objects::nonNull)
-					.min(LocalDateTime::compareTo)
-					.orElse(null);
-
-			LocalDateTime latestOut = dayRecords.stream()
-					.map(Attendance::getClockOutTime)
-					.filter(Objects::nonNull)
-					.max(LocalDateTime::compareTo)
-					.orElse(null);
-
-			int breakSum = dayRecords.stream()
-					.mapToInt(Attendance::getTotalBreakMinutes)
-					.sum();
-			int workSum = dayRecords.stream()
-					.mapToInt(Attendance::getWorkMinutes)
-					.sum();
-
-			Attendance lastRecord = dayRecords.get(dayRecords.size() - 1);
-
-			summary.setClockInTime(earliestIn);
-			summary.setClockOutTime(latestOut);
-			summary.setTotalBreakMinutes(breakSum);
-			summary.setWorkMinutes(workSum);
-			summary.setStatus(lastRecord.getStatus());
-
 			summaries.add(summary);
 		}
-
 		return summaries;
+	}
+
+	private DailyAttendanceSummary aggregateDayRecords(
+			LocalDate workDate,
+			User user,
+			List<Attendance> dayRecords) {
+		DailyAttendanceSummary summary = new DailyAttendanceSummary();
+		summary.setWorkDate(workDate);
+		if (user != null) {
+			summary.setUserId(user.getId());
+			summary.setEmployeeCode(user.getEmployeeCode());
+			summary.setUsername(user.getUsername());
+		} else if (!dayRecords.isEmpty()) {
+			summary.setEmployeeCode("");
+			summary.setUsername("不明");
+		}
+
+		LocalDateTime earliestIn = dayRecords.stream()
+				.map(Attendance::getClockInTime)
+				.filter(Objects::nonNull)
+				.min(LocalDateTime::compareTo)
+				.orElse(null);
+
+		LocalDateTime latestOut = dayRecords.stream()
+				.map(Attendance::getClockOutTime)
+				.filter(Objects::nonNull)
+				.max(LocalDateTime::compareTo)
+				.orElse(null);
+
+		int breakSum = dayRecords.stream()
+				.mapToInt(Attendance::getTotalBreakMinutes)
+				.sum();
+		int workSum = dayRecords.stream()
+				.mapToInt(Attendance::getWorkMinutes)
+				.sum();
+
+		Attendance lastRecord = dayRecords.get(dayRecords.size() - 1);
+		summary.setClockInTime(earliestIn);
+		summary.setClockOutTime(latestOut);
+		summary.setTotalBreakMinutes(breakSum);
+		summary.setWorkMinutes(workSum);
+		summary.setStatus(lastRecord.getStatus());
+		return summary;
 	}
 
 	@Transactional
@@ -364,13 +364,16 @@ public class AttendanceService {
 		if (totalBreakMinutes < 0) {
 			throw new IllegalArgumentException("休憩合計時間は0分以上で入力してください。");
 		}
+		if (note != null && note.length() > 255) {
+			throw new IllegalArgumentException("修正理由・メモは255文字以内で入力してください。");
+		}
 
-		java.time.LocalDateTime clockInTime = (clockInStr != null && !clockInStr.isBlank())
-				? workDate.atTime(java.time.LocalTime.parse(clockInStr))
+		LocalDateTime clockInTime = (clockInStr != null && !clockInStr.isBlank())
+				? workDate.atTime(LocalTime.parse(clockInStr))
 				: null;
 
-		java.time.LocalDateTime clockOutTime = (clockOutStr != null && !clockOutStr.isBlank())
-				? workDate.atTime(java.time.LocalTime.parse(clockOutStr))
+		LocalDateTime clockOutTime = (clockOutStr != null && !clockOutStr.isBlank())
+				? workDate.atTime(LocalTime.parse(clockOutStr))
 				: null;
 
 		if (clockInTime != null && clockOutTime != null && clockOutTime.isBefore(clockInTime)) {
@@ -441,5 +444,4 @@ public class AttendanceService {
 			throw new IllegalArgumentException("未出勤（BEFORE_WORK）のステータスでは出勤・退勤時刻を入力できません。");
 		}
 	}
-
 }

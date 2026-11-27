@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import com.example.app.model.Attendance;
 import com.example.app.model.AttendanceCorrectionRequest;
@@ -23,9 +24,12 @@ import com.example.app.model.DailyAttendanceSummary;
 import com.example.app.model.User;
 import com.example.app.service.AttendanceCorrectionService;
 import com.example.app.service.AttendanceService;
+import com.example.app.service.CsvUtils;
 
 @Controller
 public class AttendanceHistoryController {
+
+	private static final int DEFAULT_MY_REQUEST_LIMIT = 10;
 
 	private final AttendanceService attendanceService;
 	private final AttendanceCorrectionService correctionService;
@@ -38,8 +42,9 @@ public class AttendanceHistoryController {
 	}
 
 	@GetMapping("/history")
-	public String showHistory(
+	public String showHistoryPage(
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			Model model) {
 
@@ -49,12 +54,9 @@ public class AttendanceHistoryController {
 		}
 
 		int roleLevel = attendanceService.getRoleLevel(loginUser);
-		boolean canManageAttendance = roleLevel >= 5
-				|| attendanceService.canViewAllAttendances(roleLevel)
-				|| attendanceService.canEditAttendance(roleLevel);
+		boolean canManageAttendance = attendanceService.canManageAttendance(roleLevel);
 
 		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
-
 		List<DailyAttendanceSummary> dailySummaries = attendanceService.getDailySummaries(loginUser.getId(), targetYM);
 
 		int totalWorkMinutes = dailySummaries.stream()
@@ -64,7 +66,8 @@ public class AttendanceHistoryController {
 		int overtimeMinutes = Math.max(0, totalWorkMinutes - prescribedMinutes);
 		int deficitMinutes = Math.max(0, prescribedMinutes - totalWorkMinutes);
 
-		List<AttendanceCorrectionRequest> myRequests = correctionService.getMyRequests(loginUser.getId());
+		Integer requestLimit = showAll ? null : DEFAULT_MY_REQUEST_LIMIT;
+		List<AttendanceCorrectionRequest> myRequests = correctionService.getMyRequests(loginUser.getId(), requestLimit);
 
 		model.addAttribute("dailySummaries", dailySummaries);
 		model.addAttribute("targetYM", targetYM.toString());
@@ -74,19 +77,21 @@ public class AttendanceHistoryController {
 		model.addAttribute("deficitHours", deficitMinutes / 60.0);
 		model.addAttribute("canManageAttendance", canManageAttendance);
 		model.addAttribute("myRequests", myRequests);
-
+		model.addAttribute("showAll", showAll);
+		model.addAttribute("defaultHistoryLimit", DEFAULT_MY_REQUEST_LIMIT);
 		return "history";
 	}
 
-	@PostMapping("/history/correction-request")
+	@PostMapping("/history/correction-requests")
 	public String submitCorrectionRequest(
 			@RequestParam("workDate") String workDateStr,
-			@RequestParam(value = "requestedClockIn", required = false) String requestedClockIn,
-			@RequestParam(value = "requestedClockOut", required = false) String requestedClockOut,
-			@RequestParam(value = "requestedBreakMinutes", defaultValue = "0") int requestedBreakMinutes,
+			@RequestParam(value = "clockInTime", required = false) String clockInStr,
+			@RequestParam(value = "clockOutTime", required = false) String clockOutStr,
+			@RequestParam(value = "breakMinutes", defaultValue = "0") int breakMinutes,
 			@RequestParam(value = "requestedStatus", required = false) Attendance.Status requestedStatus,
 			@RequestParam("reason") String reason,
 			@RequestParam(value = "yearMonth", required = false) String yearMonthStr,
+			@RequestParam(value = "showAll", defaultValue = "false") boolean showAll,
 			HttpSession session,
 			RedirectAttributes redirectAttributes) {
 
@@ -100,21 +105,17 @@ public class AttendanceHistoryController {
 			correctionService.submitRequest(
 					loginUser.getId(),
 					workDate,
-					requestedClockIn,
-					requestedClockOut,
-					requestedBreakMinutes,
+					clockInStr,
+					clockOutStr,
+					breakMinutes,
 					requestedStatus,
 					reason);
-			redirectAttributes.addFlashAttribute("successMessage", workDate + " の勤怠修正申請を送信しました。");
-		} catch (IllegalArgumentException | DateTimeParseException e) {
+			redirectAttributes.addFlashAttribute("successMessage", workDate + " の修正申請を送信しました。");
+		} catch (IllegalArgumentException | IllegalStateException | DateTimeParseException e) {
 			redirectAttributes.addFlashAttribute("errorMessage", "申請に失敗しました: " + e.getMessage());
 		}
 
-		if (yearMonthStr != null && !yearMonthStr.isBlank()) {
-			YearMonth redirectYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
-			return "redirect:/history?yearMonth=" + redirectYM;
-		}
-		return "redirect:/history";
+		return buildHistoryRedirectUrl(yearMonthStr, showAll);
 	}
 
 	@GetMapping("/history/export")
@@ -130,25 +131,25 @@ public class AttendanceHistoryController {
 		}
 
 		YearMonth targetYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
-
 		List<DailyAttendanceSummary> dailySummaries = attendanceService.getDailySummaries(loginUser.getId(), targetYM);
 
 		response.setContentType("text/csv; charset=UTF-8");
 		response.setHeader("Content-Disposition", "attachment; filename=\"attendance_" + targetYM + ".csv\"");
 
 		try (PrintWriter writer = response.getWriter()) {
-			writer.write('\ufeff');
-			writer.println("日付,ステータス,出勤時間,退勤時間,休憩合計(分),勤務時間(分)");
-
-			for (DailyAttendanceSummary d : dailySummaries) {
-				writer.printf("%s,%s,%s,%s,%d,%d\n",
-						d.getWorkDate(),
-						d.getStatus(),
-						d.getClockInTime() != null ? d.getClockInTime() : "",
-						d.getClockOutTime() != null ? d.getClockOutTime() : "",
-						d.getTotalBreakMinutes(),
-						d.getWorkMinutes());
-			}
+			CsvUtils.writeDailySummaryCsv(writer, dailySummaries, false);
 		}
+	}
+
+	private String buildHistoryRedirectUrl(String yearMonthStr, boolean showAll) {
+		UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/history");
+		if (yearMonthStr != null && !yearMonthStr.isBlank()) {
+			YearMonth safeYM = attendanceService.parseYearMonthOrCurrent(yearMonthStr);
+			builder.queryParam("yearMonth", safeYM.toString());
+		}
+		if (showAll) {
+			builder.queryParam("showAll", true);
+		}
+		return "redirect:" + builder.toUriString();
 	}
 }

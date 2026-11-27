@@ -45,6 +45,10 @@ public class AttendanceCorrectionService {
 		if (reason == null || reason.isBlank()) {
 			throw new IllegalArgumentException("申請理由を入力してください。");
 		}
+		String trimmedReason = reason.trim();
+		if (trimmedReason.length() > 255) {
+			throw new IllegalArgumentException("申請理由は255文字以内で入力してください。");
+		}
 		if (breakMinutes < 0) {
 			throw new IllegalArgumentException("休憩合計時間は0分以上で入力してください。");
 		}
@@ -80,7 +84,11 @@ public class AttendanceCorrectionService {
 	}
 
 	public List<AttendanceCorrectionRequest> getMyRequests(Long userId) {
-		return requestMapper.findByUserId(userId);
+		return getMyRequests(userId, null);
+	}
+
+	public List<AttendanceCorrectionRequest> getMyRequests(Long userId, Integer limit) {
+		return requestMapper.findByUserIdWithLimit(userId, limit);
 	}
 
 	public List<AttendanceCorrectionRequest> getPendingRequests() {
@@ -88,7 +96,11 @@ public class AttendanceCorrectionService {
 	}
 
 	public List<AttendanceCorrectionRequest> getReviewedRequests() {
-		return requestMapper.findReviewedWithUserInfo();
+		return getReviewedRequests(null);
+	}
+
+	public List<AttendanceCorrectionRequest> getReviewedRequests(Integer limit) {
+		return requestMapper.findReviewedWithUserInfo(limit);
 	}
 
 	@Transactional
