@@ -3,6 +3,8 @@
 
 <head>
 	<meta charset="UTF-8">
+	<meta name="_csrf" th:content="${csrfToken}">
+	<meta name="_csrf_header" content="X-CSRF-TOKEN">
 	<title>ダッシュボード - フレックス勤怠管理</title>
 	<link rel="stylesheet" th:href="@{/css/style.css}">
 	<script th:src="@{/js/dashboard.js}" defer></script>

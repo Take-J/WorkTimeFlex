@@ -12,11 +12,15 @@
 		<h2>勤怠管理システム</h2>
 
 		<div th:if="${error}" class="error-msg" th:text="${error}"></div>
+		<div th:if="${param.error != null and param.error[0] == 'session'}" class="error-msg">
+			セッションの有効期限が切れました。再度ログインしてください。
+		</div>
 		<div th:if="${param.logout}" class="success-msg">
 			ログアウトしました。
 		</div>
 
 		<form th:action="@{/login}" method="post">
+			<input type="hidden" name="_csrf" th:value="${csrfToken}">
 			<div class="form-group">
 				<label for="email">メールアドレス</label>
 				<input id="email" type="email" name="email" required autofocus>

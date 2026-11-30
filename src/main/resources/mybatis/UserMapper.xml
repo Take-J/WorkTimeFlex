@@ -2,76 +2,82 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.app.mapper.UserMapper">
+
+	<sql id="userColumnsWithoutPassword">
+		id,
+		employee_code AS employeeCode,
+		username,
+		email,
+		role_id AS roleId,
+		team_id AS teamId,
+		is_active AS isActive,
+		created_at AS createdAt,
+		updated_at AS updatedAt
+	</sql>
+
 	<select id="findByEmail" resultType="com.example.app.model.User">
 		SELECT
 		id,
-		employee_code AS
-		employeeCode,
+		employee_code AS employeeCode,
 		username,
 		email,
 		password,
 		role_id AS roleId,
-		team_id AS
-		teamId,
+		team_id AS teamId,
 		is_active AS isActive,
 		created_at AS createdAt,
-		updated_at AS
-		updatedAt
+		updated_at AS updatedAt
 		FROM users
 		WHERE email = #{email} AND is_active = TRUE
 	</select>
 
-	<select id="findAnyByEmail"
-		resultType="com.example.app.model.User">
+	<select id="findAnyByEmail" resultType="com.example.app.model.User">
 		SELECT
-		id,
-		employee_code AS employeeCode,
-		username,
-		email,
-		password,
-		role_id AS roleId,
-		team_id AS teamId,
-		is_active AS isActive,
-		created_at AS createdAt,
-		updated_at AS updatedAt
+		<include refid="userColumnsWithoutPassword" />
 		FROM users
-		WHERE email =
-		#{email}
+		WHERE email = #{email}
 	</select>
 
-	<select id="findByEmployeeCode"
-		resultType="com.example.app.model.User">
+	<select id="findByEmployeeCode" resultType="com.example.app.model.User">
 		SELECT
-		id,
-		employee_code AS employeeCode,
-		username,
-		email,
-		password,
-		role_id AS roleId,
-		team_id AS teamId,
-		is_active AS isActive,
-		created_at AS createdAt,
-		updated_at AS updatedAt
+		<include refid="userColumnsWithoutPassword" />
 		FROM users
-		WHERE
-		employee_code = #{employeeCode}
+		WHERE employee_code = #{employeeCode}
+	</select>
+
+	<select id="findAnyById" resultType="com.example.app.model.User">
+		SELECT
+		<include refid="userColumnsWithoutPassword" />
+		FROM users
+		WHERE id = #{id}
+	</select>
+
+	<select id="findActiveById" resultType="com.example.app.model.User">
+		SELECT
+		<include refid="userColumnsWithoutPassword" />
+		FROM users
+		WHERE id = #{id} AND is_active = TRUE
+	</select>
+
+	<select id="findActiveByTeamId" resultType="com.example.app.model.User">
+		SELECT
+		<include refid="userColumnsWithoutPassword" />
+		FROM users
+		WHERE is_active = TRUE
+		<choose>
+			<when test="teamId != null">
+				AND team_id = #{teamId}
+			</when>
+			<otherwise>
+				AND team_id IS NULL
+			</otherwise>
+		</choose>
+		ORDER BY id ASC
 	</select>
 
 	<select id="findAll" resultType="com.example.app.model.User">
 		SELECT
-		id,
-		employee_code AS
-		employeeCode,
-		username,
-		email,
-		password,
-		role_id AS roleId,
-		team_id AS
-		teamId,
-		is_active AS isActive,
-		created_at AS createdAt,
-		updated_at AS
-		updatedAt
+		<include refid="userColumnsWithoutPassword" />
 		FROM users
 		ORDER BY id ASC
 	</select>
@@ -100,7 +106,6 @@
 	<update id="updateActive">
 		UPDATE users
 		SET is_active = #{isActive}
-		WHERE id =
-		#{id}
+		WHERE id = #{id}
 	</update>
 </mapper>

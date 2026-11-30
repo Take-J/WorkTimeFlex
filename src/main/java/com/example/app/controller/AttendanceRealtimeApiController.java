@@ -2,7 +2,6 @@ package com.example.app.controller;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -18,7 +17,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.example.app.mapper.UserMapper;
 import com.example.app.model.Attendance;
-import com.example.app.model.DailyAttendanceSummary;
 import com.example.app.model.User;
 import com.example.app.service.AttendanceService;
 
@@ -41,7 +39,6 @@ public class AttendanceRealtimeApiController {
 		}
 
 		LocalDate today = LocalDate.now();
-		YearMonth currentYM = YearMonth.from(today);
 
 		// 1. 自分の本日の勤怠情報（1日複数セッション合算＋最新セッションの状態・開始時刻）
 		List<Attendance> todayRecords = attendanceService.getTodayAttendances(loginUser.getId());
@@ -50,7 +47,7 @@ public class AttendanceRealtimeApiController {
 		if (!todayRecords.isEmpty()) {
 			Attendance latest = todayRecords.get(todayRecords.size() - 1);
 			int completedWorkMinutes = todayRecords.stream()
-					.filter(a -> !Objects.equals(a.getId(), latest.getId()) || a.getStatus() == Attendance.Status.LEFT)
+					.filter(a -> a.getStatus() == Attendance.Status.LEFT)
 					.mapToInt(Attendance::getWorkMinutes)
 					.sum();
 			int totalBreakMinutes = todayRecords.stream()
@@ -73,31 +70,12 @@ public class AttendanceRealtimeApiController {
 			selfInfo.put("breakStartTime", null);
 		}
 
-		// 2. 同じチーム（teamId一致）のメンバー全員の現在ステータスのみを取得
-		Long myTeamId = loginUser.getTeamId();
-		List<User> allUsers = userMapper.findAll();
-		List<DailyAttendanceSummary> allTodaySummaries = attendanceService.getAllDailySummaries(currentYM);
+		// 2. 同じチームの有効メンバーと当日ステータスのみを取得（当月全件スキャンを回避）
+		List<User> sameTeamUsers = userMapper.findActiveByTeamId(loginUser.getTeamId());
+		Map<Long, String> todayStatusByUserId = attendanceService.getTodayStatusByUserId(today);
 
-		Map<Long, String> todayStatusByUserId = new HashMap<>();
-		for (DailyAttendanceSummary s : allTodaySummaries) {
-			if (today.equals(s.getWorkDate()) && s.getUserId() != null) {
-				String st = (s.getStatus() != null) ? s.getStatus().name() : "BEFORE_WORK";
-				todayStatusByUserId.put(s.getUserId(), st);
-			}
-		}
-
-		List<Object> teamMembers = new ArrayList<>();
-		for (User u : allUsers) {
-			if (Boolean.FALSE.equals(u.getIsActive())) {
-				continue;
-			}
-			boolean sameTeam = (myTeamId != null)
-					? Objects.equals(myTeamId, u.getTeamId())
-					: (u.getTeamId() == null);
-			if (!sameTeam) {
-				continue;
-			}
-
+		List<Map<String, Object>> teamMembers = new ArrayList<>();
+		for (User u : sameTeamUsers) {
 			Map<String, Object> member = new HashMap<>();
 			member.put("username", u.getUsername());
 			member.put("status", todayStatusByUserId.getOrDefault(u.getId(), "BEFORE_WORK"));

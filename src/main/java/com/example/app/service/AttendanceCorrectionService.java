@@ -45,6 +45,10 @@ public class AttendanceCorrectionService {
 		if (reason == null || reason.isBlank()) {
 			throw new IllegalArgumentException("申請理由を入力してください。");
 		}
+		String trimmedReason = reason.trim();
+		if (trimmedReason.length() > 255) {
+			throw new IllegalArgumentException("申請理由は255文字以内で入力してください。");
+		}
 		if (breakMinutes < 0) {
 			throw new IllegalArgumentException("休憩合計時間は0分以上で入力してください。");
 		}

@@ -1,6 +1,15 @@
 let currentStatus = 'BEFORE_WORK';
 let isSubmitting = false;
 
+function getCsrfHeaders() {
+    const token = document.querySelector('meta[name="_csrf"]')?.getAttribute('content');
+    const headerName = document.querySelector('meta[name="_csrf_header"]')?.getAttribute('content') || 'X-CSRF-TOKEN';
+    if (!token) {
+        return {};
+    }
+    return { [headerName]: token };
+}
+
 function disableAllStampButtons() {
     ['btnClockIn', 'btnBreakIn', 'btnBreakOut', 'btnClockOut'].forEach(id => {
         const btn = document.getElementById(id);
@@ -62,10 +71,13 @@ function postStamp(url, defaultNextStatus, successMsg, successColor) {
     isSubmitting = true;
     disableAllStampButtons();
 
-    fetch(url, { method: 'POST' })
+    fetch(url, {
+        method: 'POST',
+        headers: getCsrfHeaders()
+    })
         .then(response => {
             if (!response.ok) {
-                return response.text().then(text => { throw new Error(text); });
+                return response.text().then(text => { throw new Error(text || '打刻処理に失敗しました'); });
             }
             return response.json();
         })

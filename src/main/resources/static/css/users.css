@@ -68,6 +68,11 @@ button {
 	cursor: not-allowed;
 }
 
+.btn-success {
+	background: #2e7d32;
+	color: #fff;
+}
+
 table {
 	width: 100%;
 	border-collapse: collapse;

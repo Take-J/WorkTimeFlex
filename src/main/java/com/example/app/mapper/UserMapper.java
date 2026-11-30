@@ -16,10 +16,15 @@ public interface UserMapper {
 
 	Optional<User> findByEmployeeCode(@Param("employeeCode") String employeeCode);
 
+	Optional<User> findAnyById(@Param("id") Long id);
+
+	Optional<User> findActiveById(@Param("id") Long id);
+
+	List<User> findActiveByTeamId(@Param("teamId") Long teamId);
+
 	List<User> findAll();
 
 	int insert(User user);
 
 	int updateActive(@Param("id") Long id, @Param("isActive") boolean isActive);
-
 }

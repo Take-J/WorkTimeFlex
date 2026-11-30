@@ -3,35 +3,34 @@
 "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.example.app.mapper.AttendanceMapper">
 
-	<!-- ユーザーIDと日付で当日の最新勤怠を取得 -->
-	<select id="findByUserIdAndWorkDate"
-		resultType="com.example.app.model.Attendance">
-		SELECT
+	<sql id="attendanceColumns">
 		id,
 		user_id AS userId,
 		work_date AS workDate,
 		clock_in_time AS clockInTime,
 		clock_out_time AS clockOutTime,
 		break_start_time AS breakStartTime,
-		total_break_minutes AS
-		totalBreakMinutes,
+		total_break_minutes AS totalBreakMinutes,
 		work_minutes AS workMinutes,
 		status,
 		note,
-		created_at
-		AS createdAt,
+		created_at AS createdAt,
 		updated_at AS updatedAt
+	</sql>
+
+	<!-- ユーザーIDと日付で当日の最新勤怠を取得 -->
+	<select id="findByUserIdAndWorkDate" resultType="com.example.app.model.Attendance">
+		SELECT
+		<include refid="attendanceColumns" />
 		FROM attendances
-		WHERE user_id =
-		#{userId} AND work_date = #{workDate}
+		WHERE user_id = #{userId} AND work_date = #{workDate}
 		ORDER BY id DESC
 		LIMIT 1
 	</select>
 
 	<!-- 出勤データの新規登録（自動採番されたIDをJava側に返す） -->
 	<insert id="insert" useGeneratedKeys="true" keyProperty="id">
-		INSERT
-		INTO attendances (
+		INSERT INTO attendances (
 		user_id,
 		work_date,
 		clock_in_time,
@@ -52,8 +51,7 @@
 	<update id="update">
 		UPDATE attendances
 		SET
-		clock_out_time =
-		#{clockOutTime},
+		clock_out_time = #{clockOutTime},
 		break_start_time = #{breakStartTime},
 		total_break_minutes = #{totalBreakMinutes},
 		work_minutes = #{workMinutes},
@@ -62,109 +60,64 @@
 	</update>
 
 	<!-- 休憩開始：休憩開始時間とステータスを更新 -->
-	<update id="updateBreakIn"
-		parameterType="com.example.app.model.Attendance">
+	<update id="updateBreakIn" parameterType="com.example.app.model.Attendance">
 		UPDATE attendances
-		SET break_start_time =
-		#{breakStartTime},
+		SET break_start_time = #{breakStartTime},
 		status = #{status},
 		updated_at = NOW()
-		WHERE id =
-		#{id}
+		WHERE id = #{id}
 	</update>
 
 	<!-- 休憩終了：合計休憩時間を加算し、ステータスを更新 -->
-	<update id="updateBreakOut"
-		parameterType="com.example.app.model.Attendance">
+	<update id="updateBreakOut" parameterType="com.example.app.model.Attendance">
 		UPDATE attendances
-		SET total_break_minutes =
-		#{totalBreakMinutes},
+		SET total_break_minutes = #{totalBreakMinutes},
 		break_start_time = NULL,
 		status = #{status},
 		updated_at = NOW()
 		WHERE id = #{id}
 	</update>
 
-	<!-- 本日の最新勤怠データを取得するメソッドに対応するSQL -->
-	<select id="findTodayByUserId"
-		resultType="com.example.app.model.Attendance">
+	<!-- 本日の最新勤怠データを取得 -->
+	<select id="findTodayByUserId" resultType="com.example.app.model.Attendance">
 		SELECT
-		id,
-		user_id AS userId,
-		work_date AS workDate,
-		clock_in_time AS clockInTime,
-		clock_out_time AS clockOutTime,
-		break_start_time AS breakStartTime,
-		total_break_minutes AS
-		totalBreakMinutes,
-		work_minutes AS workMinutes,
-		status,
-		note,
-		created_at
-		AS createdAt,
-		updated_at AS updatedAt
+		<include refid="attendanceColumns" />
 		FROM attendances
-		WHERE user_id =
-		#{userId} AND work_date = #{today}
+		WHERE user_id = #{userId} AND work_date = #{today}
 		ORDER BY id DESC
 		LIMIT 1
 	</select>
 
-	<!-- ユーザーIDと日付範囲で勤怠一覧を取得 -->
-	<select id="findByUserIdAndWorkDateBetween"
-		resultType="com.example.app.model.Attendance">
+	<!-- 指定日の全ユーザー勤怠を取得（リアルタイム状況表示用） -->
+	<select id="findByWorkDate" resultType="com.example.app.model.Attendance">
 		SELECT
-		id,
-		user_id AS userId,
-		work_date AS workDate,
-		clock_in_time AS clockInTime,
-		clock_out_time AS clockOutTime,
-		break_start_time AS breakStartTime,
-		total_break_minutes AS
-		totalBreakMinutes,
-		work_minutes AS workMinutes,
-		status,
-		note,
-		created_at
-		AS createdAt,
-		updated_at AS updatedAt
+		<include refid="attendanceColumns" />
 		FROM attendances
-		WHERE user_id =
-		#{userId}
+		WHERE work_date = #{workDate}
+		ORDER BY user_id ASC, id ASC
+	</select>
+
+	<!-- 特定のユーザーの指定期間勤怠一覧を取得 -->
+	<select id="findByUserIdAndWorkDateBetween" resultType="com.example.app.model.Attendance">
+		SELECT
+		<include refid="attendanceColumns" />
+		FROM attendances
+		WHERE user_id = #{userId}
 		AND work_date BETWEEN #{startDate} AND #{endDate}
-		ORDER BY
-		work_date ASC,
-		id ASC
+		ORDER BY work_date ASC, id ASC
 	</select>
 
 	<!-- 全ユーザーの指定期間勤怠一覧を取得 -->
-	<select id="findAllByWorkDateBetween"
-		resultType="com.example.app.model.Attendance">
+	<select id="findAllByWorkDateBetween" resultType="com.example.app.model.Attendance">
 		SELECT
-		id,
-		user_id AS userId,
-		work_date AS workDate,
-		clock_in_time AS clockInTime,
-		clock_out_time AS clockOutTime,
-		break_start_time AS breakStartTime,
-		total_break_minutes AS
-		totalBreakMinutes,
-		work_minutes AS workMinutes,
-		status,
-		note,
-		created_at
-		AS createdAt,
-		updated_at AS updatedAt
+		<include refid="attendanceColumns" />
 		FROM attendances
-		WHERE work_date
-		BETWEEN #{startDate} AND #{endDate}
-		ORDER BY work_date ASC, user_id
-		ASC, id ASC
+		WHERE work_date BETWEEN #{startDate} AND #{endDate}
+		ORDER BY work_date ASC, user_id ASC, id ASC
 	</select>
 
 	<!-- 管理者による勤怠データ修正 -->
-	<update id="updateByAdmin"
-		parameterType="com.example.app.model.Attendance">
+	<update id="updateByAdmin" parameterType="com.example.app.model.Attendance">
 		UPDATE attendances
 		SET
 		clock_in_time = #{clockInTime},

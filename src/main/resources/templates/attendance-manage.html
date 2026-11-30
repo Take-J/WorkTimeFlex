@@ -5,6 +5,7 @@
 	<meta charset="UTF-8">
 	<title>勤怠管理・閲覧・出力 - フレックス勤怠管理</title>
 	<link rel="stylesheet" th:href="@{/css/attendance-manage.css}">
+	<script th:if="${canEdit}" th:src="@{/js/attendance-manage.js}" defer></script>
 </head>
 
 <body>
@@ -56,6 +57,7 @@
 								<form method="post"
 									th:action="@{/attendance/manage/requests/{id}/approve(id=${req.id})}"
 									class="inline-form">
+									<input type="hidden" name="_csrf" th:value="${csrfToken}">
 									<input type="hidden" name="yearMonth" th:value="${targetYM}">
 									<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
 									<input type="hidden" name="showAll" th:value="${showAll}">
@@ -63,6 +65,7 @@
 								</form>
 								<form method="post" th:action="@{/attendance/manage/requests/{id}/reject(id=${req.id})}"
 									class="inline-form">
+									<input type="hidden" name="_csrf" th:value="${csrfToken}">
 									<input type="hidden" name="yearMonth" th:value="${targetYM}">
 									<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
 									<input type="hidden" name="showAll" th:value="${showAll}">
@@ -241,6 +244,7 @@
 			<p id="editTargetLabel"></p>
 
 			<form method="post" action="/attendance/manage/update">
+				<input type="hidden" name="_csrf" th:value="${csrfToken}">
 				<input type="hidden" name="yearMonth" th:value="${targetYM}">
 				<input type="hidden" name="filterUserId" th:value="${selectedUserId}">
 				<input type="hidden" name="showAll" th:value="${showAll}">
@@ -290,7 +294,7 @@
 
 				<div class="modal-field">
 					<label for="editNote">修正理由・メモ：</label>
-					<input type="text" id="editNote" name="note" placeholder="例: 打刻漏れ修正">
+					<input type="text" id="editNote" name="note" maxlength="255" placeholder="例: 打刻漏れ修正">
 				</div>
 
 				<div class="modal-actions">
